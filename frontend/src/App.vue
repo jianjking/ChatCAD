@@ -1,0 +1,117 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+
+type Operation = { id: string; type: string; parameters: Record<string, number>; inputs: string[] }
+type Model = { schema_version: number; units: string; operations: Operation[]; outputs: string[]; name: string; metadata: Record<string, any> }
+type BuildResult = { vertices: number[]; indices: number[]; vertex_count: number; triangle_count: number; bounds: {x:number;y:number;z:number}; volume:number; valid:boolean; model:Model; mode:string; assistant_message?:string }
+
+const API = 'http://127.0.0.1:8000/api'
+const canvas = ref<HTMLCanvasElement>()
+const viewport = ref<HTMLDivElement>()
+const result = ref<BuildResult | null>(null)
+const model = ref<Model | null>(null)
+const message = ref('')
+const messages = ref([{ role: 'assistant', text: '欢迎使用 ChatCAD。本地演示模式已启用，试试“生成一个直径1000毫米、高750毫米、桌面厚度30毫米的四腿圆桌”。' }])
+const loading = ref(false)
+const error = ref('')
+const displayMode = ref<'solid' | 'wire'>('solid')
+const projection = ref<'perspective' | 'orthographic'>('perspective')
+const tolerance = ref(0.5)
+let scene: THREE.Scene
+let camera: THREE.PerspectiveCamera | THREE.OrthographicCamera
+let renderer: THREE.WebGLRenderer
+let controls: OrbitControls
+let mesh: THREE.Mesh
+let wire: THREE.LineSegments
+
+const operations = computed(() => model.value?.operations ?? [])
+const tableMeta = computed(() => model.value?.metadata ?? {})
+const sizeText = computed(() => result.value ? `${result.value.bounds.x.toFixed(1)} × ${result.value.bounds.y.toFixed(1)} × ${result.value.bounds.z.toFixed(1)} mm` : '—')
+
+function setupScene() {
+  if (!canvas.value || !viewport.value) return
+  scene = new THREE.Scene()
+  scene.background = new THREE.Color('#111821')
+  camera = new THREE.PerspectiveCamera(38, viewport.value.clientWidth / viewport.value.clientHeight, 1, 100000)
+  camera.position.set(900, 760, 980)
+  renderer = new THREE.WebGLRenderer({ canvas: canvas.value, antialias: true })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.setSize(viewport.value.clientWidth, viewport.value.clientHeight)
+  controls = new OrbitControls(camera, canvas.value)
+  controls.enableDamping = true
+  scene.add(new THREE.HemisphereLight('#ecf5ff', '#273647', 2.2))
+  const light = new THREE.DirectionalLight('#ffffff', 2.4); light.position.set(600, 900, 500); scene.add(light)
+  const grid = new THREE.GridHelper(2600, 26, '#33404f', '#1e2935'); scene.add(grid)
+  const axes = new THREE.AxesHelper(240); scene.add(axes)
+  window.addEventListener('resize', resize)
+  animate()
+}
+function animate() { requestAnimationFrame(animate); controls?.update(); renderer?.render(scene, camera) }
+function resize() { if (!viewport.value || !renderer) return; renderer.setSize(viewport.value.clientWidth, viewport.value.clientHeight); if ('aspect' in camera) { camera.aspect = viewport.value.clientWidth / viewport.value.clientHeight; camera.updateProjectionMatrix() } }
+function updateMesh(data: BuildResult) {
+  result.value = data; model.value = data.model
+  if (!scene) return
+  if (mesh) { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); scene.remove(mesh) }
+  if (wire) { wire.geometry.dispose(); (wire.material as THREE.Material).dispose(); scene.remove(wire) }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.vertices, 3))
+  geometry.setIndex(data.indices); geometry.computeVertexNormals(); geometry.computeBoundingSphere()
+  mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: '#33c3a6', metalness: 0.28, roughness: 0.32, side: THREE.DoubleSide }))
+  wire = new THREE.LineSegments(new THREE.WireframeGeometry(geometry), new THREE.LineBasicMaterial({ color: '#b5fff1', transparent: true, opacity: 0.28 }))
+  scene.add(mesh); scene.add(wire); wire.visible = displayMode.value === 'wire'; mesh.visible = displayMode.value === 'solid'
+  fitCamera(data)
+}
+function fitCamera(data: BuildResult) { const max = Math.max(data.bounds.x, data.bounds.y, data.bounds.z); camera.position.set(max * 1.35, max * 1.15, max * 1.55); controls.target.set(0, 0, 0); controls.update() }
+function setProjection(value: 'perspective' | 'orthographic') {
+  if (!viewport.value || value === projection.value) return
+  const target = controls.target.clone()
+  const position = camera.position.clone()
+  controls.dispose()
+  if (value === 'orthographic') {
+    const aspect = viewport.value.clientWidth / viewport.value.clientHeight
+    const size = 1400
+    camera = new THREE.OrthographicCamera(-size * aspect, size * aspect, size, -size, -100000, 100000)
+  } else {
+    camera = new THREE.PerspectiveCamera(38, viewport.value.clientWidth / viewport.value.clientHeight, 1, 100000)
+  }
+  camera.position.copy(position)
+  camera.lookAt(target)
+  controls = new OrbitControls(camera, canvas.value!)
+  controls.enableDamping = true
+  controls.target.copy(target)
+  projection.value = value
+  resize()
+}
+async function request(path: string, options: RequestInit = {}) { const response = await fetch(`${API}${path}`, { headers: { 'Content-Type': 'application/json' }, ...options }); if (!response.ok) throw new Error(await response.text()); return response }
+async function loadCurrent() { try { const response = await request('/model/current'); updateMesh(await response.json()) } catch (e:any) { error.value = e.message } }
+async function sendMessage() { if (!message.value.trim() || loading.value) return; const text = message.value.trim(); messages.value.push({ role: 'user', text }); message.value = ''; loading.value = true; error.value = ''; try { const response = await request('/chat', { method: 'POST', body: JSON.stringify({ message: text, model: model.value, tolerance: tolerance.value }) }); const data = await response.json(); updateMesh(data); messages.value.push({ role: 'assistant', text: data.assistant_message }) } catch (e:any) { error.value = e.message; messages.value.push({ role: 'assistant', text: '建模失败，请检查参数或对象引用。' }) } finally { loading.value = false } }
+async function historyAction(kind: 'undo'|'redo') { try { updateMesh(await (await request(`/model/${kind}`, { method: 'POST' })).json()) } catch (e:any) { error.value = e.message } }
+async function saveProject() { if (!model.value) return; const blob = new Blob([JSON.stringify(model.value, null, 2)], { type: 'application/json' }); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'chatcad-project.json'; link.click(); URL.revokeObjectURL(link.href) }
+async function exportModel(format: 'step'|'stl'|'json') { if (!model.value) return; try { const response = await request('/model/export', { method: 'POST', body: JSON.stringify({ model: model.value, format, tolerance: tolerance.value }) }); const blob = await response.blob(); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `chatcad-model.${format}`; link.click(); URL.revokeObjectURL(link.href) } catch (e:any) { error.value = e.message } }
+async function editParameter(operation: Operation, key: string, value: string) { const numeric = Number(value); if (!Number.isFinite(numeric) || numeric <= 0) return; const copy = structuredClone(model.value); if (!copy) return; const target = copy.operations.find(item => item.id === operation.id); if (!target) return; target.parameters[key] = numeric; try { const response = await request('/model/build', { method: 'POST', body: JSON.stringify({ model: copy, tolerance: tolerance.value }) }); updateMesh(await response.json()) } catch (e:any) { error.value = e.message } }
+watch(displayMode, (value) => { if (mesh && wire) { mesh.visible = value === 'solid'; wire.visible = value === 'wire' } })
+watch(tolerance, () => { if (model.value) { request('/model/build', { method: 'POST', body: JSON.stringify({ model: model.value, tolerance: tolerance.value }) }).then(r => r.json()).then(updateMesh).catch(() => {}) } })
+onMounted(() => { setupScene(); loadCurrent() })
+</script>
+
+<template>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">✦</span><div><strong>ChatCAD</strong><small>PARAMETRIC WORKBENCH</small></div></div>
+      <div class="top-actions"><span class="status"><i></i> 本地演示模式</span><button @click="loadCurrent">新建项目</button><button @click="saveProject">保存项目</button><button class="icon-btn" @click="historyAction('undo')">↶</button><button class="icon-btn" @click="historyAction('redo')">↷</button><div class="export-menu"><button class="primary">导出模型 ▾</button><div class="export-options"><button @click="exportModel('step')">STEP 精确几何</button><button @click="exportModel('stl')">STL 三角网格</button><button @click="exportModel('json')">JSON 参数描述</button></div></div></div>
+    </header>
+    <main class="workspace">
+      <aside class="left-panel panel">
+        <div class="panel-heading"><span>AI 建模助手</span><em>LOCAL</em></div>
+        <div class="chat-list"><div v-for="(item, index) in messages" :key="index" :class="['chat-bubble', item.role]"><span class="avatar">{{ item.role === 'assistant' ? '✦' : 'U' }}</span><p>{{ item.text }}</p></div></div>
+        <div class="quick-prompts"><span>快捷指令</span><button @click="message='生成一个四腿圆桌，直径1000毫米，高750毫米，桌面厚度30毫米'">四腿圆桌</button><button @click="message='将桌面直径修改为1200毫米'">修改直径</button><button @click="message='把四条桌腿改成一根中央支撑柱'">中央支撑柱</button></div>
+        <div class="composer"><textarea v-model="message" placeholder="描述你想要创建或修改的模型..." @keydown.enter.exact.prevent="sendMessage"></textarea><button class="send-btn" :disabled="loading" @click="sendMessage">{{ loading ? '…' : '↑' }}</button></div>
+        <div class="notice"><span>⌁</span><div><strong>参数化建模</strong><small>每次修改都会重建真实 CAD 几何，保持可编辑。</small></div></div>
+      </aside>
+      <section class="viewport-panel panel"><div class="viewport-toolbar"><span class="crumb">项目 / <b>{{ model?.name || '未命名模型' }}</b></span><div class="view-actions"><button :class="{active: displayMode==='solid'}" @click="displayMode='solid'">实体</button><button :class="{active: displayMode==='wire'}" @click="displayMode='wire'">线框</button><button :class="{active: projection==='perspective'}" @click="setProjection('perspective')">透视</button><button :class="{active: projection==='orthographic'}" @click="setProjection('orthographic')">正交</button><button @click="loadCurrent">适配</button></div></div><div ref="viewport" class="viewport"><canvas ref="canvas"></canvas><div class="axis-labels"><span class="x">X</span><span class="y">Y</span><span class="z">Z</span></div><div class="view-hint">拖动旋转 · 滚轮缩放 · 右键平移</div></div><div class="viewport-footer"><span><i class="dot green"></i> 实体有效</span><span>单位：mm</span><span>容差：{{ tolerance.toFixed(2) }} mm</span><label>网格精度 <input v-model.number="tolerance" type="range" min="0.1" max="2" step="0.1"></label></div></section>
+      <aside class="right-panel panel"><div class="panel-heading"><span>模型检查器</span><span class="valid-badge">● {{ result?.valid ? 'VALID' : '—' }}</span></div><div class="inspector-section"><div class="section-title">模型结构 <small>{{ operations.length }} 个操作</small></div><div class="tree"><div v-for="operation in operations" :key="operation.id" class="tree-item"><span class="tree-icon">{{ ['box','cylinder','sphere','cone'].includes(operation.type) ? '◇' : '⌘' }}</span><span>{{ operation.id }}</span><code>{{ operation.type }}</code></div></div></div><div class="inspector-section"><div class="section-title">参数编辑 <small>mm</small></div><div v-for="operation in operations.filter(item => ['box','cylinder','sphere','cone'].includes(item.type))" :key="operation.id" class="operation-card"><div class="operation-title"><span>{{ operation.id }}</span><code>{{ operation.type }}</code></div><label v-for="(value, key) in operation.parameters" :key="key"><span>{{ key }}</span><input :value="value" type="number" min="0.01" step="1" @change="editParameter(operation, String(key), ($event.target as HTMLInputElement).value)"></label></div></div><div class="inspector-section stats"><div class="section-title">几何统计</div><div class="stat-grid"><div><small>包围盒尺寸</small><strong>{{ sizeText }}</strong></div><div><small>体积</small><strong>{{ result?.volume.toFixed(1) || '—' }} mm³</strong></div><div><small>顶点</small><strong>{{ result?.vertex_count || '—' }}</strong></div><div><small>三角面</small><strong>{{ result?.triangle_count || '—' }}</strong></div></div></div><div v-if="error" class="error-box">{{ error }}</div></aside>
+    </main>
+  </div>
+</template>
