@@ -14,7 +14,7 @@
 ```powershell
 $env:OPENBLAS_NUM_THREADS='1'
 $env:PYTHONPATH='backend'
-python -m pytest backend/tests -q
+backend\.venv\Scripts\python.exe -m pytest backend/tests -q
 cd frontend
 npm run build
 ```
