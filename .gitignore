@@ -3,6 +3,7 @@ __pycache__/
 .pytest_cache/
 .env
 backend/data/*.json
+backend/data/*.csv
 backend/.venv/
 frontend/node_modules/
 frontend/dist/

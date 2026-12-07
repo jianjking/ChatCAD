@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -8,94 +7,111 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from app.geometry.engine import GeometryEngine, GeometryError
-from app.schemas import BuildRequest, ChatRequest, ExportRequest, ModelDocument
+from app.llm.client import LLMClient, LLMConfigurationError, LLMOutputError, LLMRequestError
+from app.schemas import BuildRequest, ChatRequest, ExportRequest, ExperimentRequest, ModelDocument
+from app.services.commands import ClarificationRequired, ModelCommandError, apply_instruction
 from app.services.demo import demo_block_with_hole, parse_demo_message
+from app.services.examples import all_examples
+from app.services.experiments import run_mesh_experiment, save_experiment
+from app.services.state import ModelStateStore
 
 
-app = FastAPI(title="ChatCAD API", version="0.1.0")
+app = FastAPI(title="ChatCAD API", version="0.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"])
 engine = GeometryEngine()
 state_path = Path(__file__).resolve().parents[1] / "data" / "project.json"
-state_path.parent.mkdir(parents=True, exist_ok=True)
-current_model: ModelDocument = demo_block_with_hole()
-history: list[ModelDocument] = [current_model]
-history_index = 0
+store = ModelStateStore(state_path, demo_block_with_hole())
 
 
-def result_for(document: ModelDocument, tolerance: float) -> dict:
-    shape = engine.build(document)
-    result = engine.mesh(shape, tolerance)
+def result_for(document: ModelDocument, tolerance: float, angular_tolerance: float = 0.5, mode: str = "local-demo") -> dict:
+    shape, trace = engine.build_with_trace(document)
+    result = engine.mesh(shape, tolerance, angular_tolerance)
     result["model"] = document.model_dump()
-    result["mode"] = "local-demo"
+    result["trace"] = trace
+    result["mode"] = mode
     return result
 
 
-def save_state(document: ModelDocument) -> None:
-    state_path.write_text(json.dumps(document.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8")
+def current_mode() -> str:
+    try:
+        return LLMClient().effective_mode
+    except LLMConfigurationError:
+        return "configuration-error"
 
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "engine": "CadQuery/OpenCascade", "llm_mode": "local-demo"}
+    return {"status": "ok", "engine": "CadQuery/OpenCascade", "llm_mode": current_mode()}
 
 
 @app.get("/api/model/current")
 def get_current() -> dict:
     try:
-        return result_for(current_model, 0.5)
+        return result_for(store.current, 0.5, mode=current_mode())
+    except GeometryError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/model/trace")
+def get_trace(include_mesh: bool = False) -> dict:
+    try:
+        _, trace = engine.build_with_trace(store.current, include_mesh=include_mesh)
+        return {"model_name": store.current.name, "trace": trace}
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/model/build")
 def build(request: BuildRequest) -> dict:
-    global current_model, history, history_index
     try:
-        result = result_for(request.model, request.tolerance)
+        result = result_for(request.model, request.tolerance, mode=current_mode())
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    current_model = request.model
-    history = history[: history_index + 1] + [current_model]
-    history_index = len(history) - 1
-    save_state(current_model)
+    store.commit(request.model)
     return result
 
 
 @app.post("/api/chat")
 def chat(request: ChatRequest) -> dict:
-    global current_model, history, history_index
-    candidate = parse_demo_message(request.message, request.model or current_model)
+    llm = LLMClient()
     try:
-        result = result_for(candidate, request.tolerance)
-    except GeometryError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    current_model = candidate
-    history = history[: history_index + 1] + [current_model]
-    history_index = len(history) - 1
-    save_state(current_model)
-    result["assistant_message"] = "本地演示模式已解析指令并重建参数化模型。你可以继续修改直径、腿数或支撑结构。"
-    result["prompt_mode"] = "local-demo"
+        mode = llm.effective_mode
+        store.record_message("user", request.message)
+        if mode == "llm":
+            payload = llm.structured_instruction(request.message, store.current.model_dump(), store.conversation)
+            candidate, assistant_message = apply_instruction(store.current, payload)
+        else:
+            candidate = parse_demo_message(request.message, store.current)
+            assistant_message = "本地演示模式已解析指令并重建参数化模型。配置 LLM_MODE=llm 后可切换真实模型规划。"
+        result = result_for(candidate, request.tolerance, request.angular_tolerance, mode=mode)
+    except LLMConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except LLMRequestError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except (LLMOutputError, ModelCommandError, ClarificationRequired, GeometryError) as exc:
+        status = 409 if isinstance(exc, ClarificationRequired) else 422
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+    store.commit(candidate)
+    store.record_message("assistant", assistant_message)
+    result["assistant_message"] = assistant_message
+    result["prompt_mode"] = mode
     return result
 
 
 @app.post("/api/model/undo")
 def undo() -> dict:
-    global current_model, history_index
-    if history_index == 0:
-        return result_for(current_model, 0.5)
-    history_index -= 1
-    current_model = history[history_index]
-    return result_for(current_model, 0.5)
+    try:
+        return result_for(store.undo(), 0.5, mode=current_mode())
+    except GeometryError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/model/redo")
 def redo() -> dict:
-    global current_model, history_index
-    if history_index >= len(history) - 1:
-        return result_for(current_model, 0.5)
-    history_index += 1
-    current_model = history[history_index]
-    return result_for(current_model, 0.5)
+    try:
+        return result_for(store.redo(), 0.5, mode=current_mode())
+    except GeometryError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/model/export")
@@ -106,3 +122,30 @@ def export_model(request: ExportRequest):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     media = {"json": "application/json", "step": "application/step", "stl": "model/stl"}[request.format]
     return FileResponse(path, media_type=media, filename=path.name)
+
+
+@app.get("/api/examples")
+def examples() -> dict:
+    return {name: model.model_dump() for name, model in all_examples().items()}
+
+
+@app.get("/api/examples/{name}")
+def example(name: str) -> dict:
+    model = all_examples().get(name)
+    if model is None:
+        raise HTTPException(status_code=404, detail=f"不存在的案例: {name}")
+    try:
+        return result_for(model, 0.5, mode="example")
+    except GeometryError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/model/mesh-experiment")
+def mesh_experiment(request: ExperimentRequest) -> dict:
+    if any(tolerance <= 0 for tolerance in request.tolerances):
+        raise HTTPException(status_code=422, detail="所有网格容差必须大于 0")
+    data = run_mesh_experiment(engine, request.model, request.tolerances, request.angular_tolerance)
+    json_path, csv_path = save_experiment(data, state_path.parent)
+    data["json_path"] = str(json_path)
+    data["csv_path"] = str(csv_path)
+    return data

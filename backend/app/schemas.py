@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
@@ -8,18 +9,30 @@ from pydantic import BaseModel, Field, field_validator
 class Operation(BaseModel):
     id: str = Field(min_length=1, max_length=64)
     type: Literal[
-        "box", "cylinder", "sphere", "cone", "translate", "rotate",
-        "union", "subtract", "intersect", "extrude"
+        "box", "cylinder", "sphere", "cone", "sketch", "translate", "rotate",
+        "union", "subtract", "intersect", "hole", "extrude", "chamfer", "fillet"
     ]
-    parameters: Dict[str, float] = Field(default_factory=dict)
+    parameters: Dict[str, Any] = Field(default_factory=dict)
     inputs: List[str] = Field(default_factory=list)
 
     @field_validator("parameters")
     @classmethod
-    def finite_parameters(cls, value: Dict[str, float]) -> Dict[str, float]:
+    def finite_parameters(cls, value: Dict[str, Any]) -> Dict[str, Any]:
+        def check(item: Any, name: str) -> None:
+            if isinstance(item, bool) or isinstance(item, str):
+                return
+            if isinstance(item, (int, float)):
+                if not math.isfinite(float(item)):
+                    raise ValueError(f"参数 {name} 必须是有限数字")
+                return
+            if isinstance(item, list):
+                for index, child in enumerate(item):
+                    check(child, f"{name}[{index}]")
+                return
+            raise ValueError(f"参数 {name} 类型不受支持")
+
         for key, number in value.items():
-            if not isinstance(number, (int, float)) or number != number:
-                raise ValueError(f"参数 {key} 必须是有限数字")
+            check(number, key)
         return value
 
 
@@ -41,6 +54,7 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=500)
     model: Optional[ModelDocument] = None
     tolerance: float = Field(default=0.5, gt=0.05, le=5.0)
+    angular_tolerance: float = Field(default=0.5, gt=0.01, le=30.0)
 
 
 class ParameterUpdate(BaseModel):
@@ -53,3 +67,9 @@ class ExportRequest(BaseModel):
     model: ModelDocument
     format: Literal["step", "stl", "json"]
     tolerance: float = Field(default=0.5, gt=0.05, le=5.0)
+
+
+class ExperimentRequest(BaseModel):
+    model: ModelDocument
+    tolerances: List[float] = Field(default_factory=lambda: [0.1, 0.25, 0.5, 1.0, 2.0], min_length=5, max_length=10)
+    angular_tolerance: float = Field(default=0.5, gt=0.01, le=30.0)
