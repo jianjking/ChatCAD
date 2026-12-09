@@ -7,3 +7,4 @@ backend/data/*.csv
 backend/.venv/
 frontend/node_modules/
 frontend/dist/
+.playwright-cli/

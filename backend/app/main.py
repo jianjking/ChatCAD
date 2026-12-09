@@ -47,7 +47,8 @@ def health() -> dict:
 @app.get("/api/model/current")
 def get_current() -> dict:
     try:
-        return result_for(store.current, 0.5, mode=current_mode())
+        with store.lock:
+            return result_for(store.current, 0.5, mode=current_mode())
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -55,8 +56,9 @@ def get_current() -> dict:
 @app.get("/api/model/trace")
 def get_trace(include_mesh: bool = False) -> dict:
     try:
-        _, trace = engine.build_with_trace(store.current, include_mesh=include_mesh)
-        return {"model_name": store.current.name, "trace": trace}
+        with store.lock:
+            _, trace = engine.build_with_trace(store.current, include_mesh=include_mesh)
+            return {"model_name": store.current.name, "trace": trace}
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -64,10 +66,11 @@ def get_trace(include_mesh: bool = False) -> dict:
 @app.post("/api/model/build")
 def build(request: BuildRequest) -> dict:
     try:
-        result = result_for(request.model, request.tolerance, mode=current_mode())
+        with store.lock:
+            result = result_for(request.model, request.tolerance, mode=current_mode())
+            store.commit(request.model)
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    store.commit(request.model)
     return result
 
 
@@ -75,15 +78,18 @@ def build(request: BuildRequest) -> dict:
 def chat(request: ChatRequest) -> dict:
     llm = LLMClient()
     try:
-        mode = llm.effective_mode
-        store.record_message("user", request.message)
-        if mode == "llm":
-            payload = llm.structured_instruction(request.message, store.current.model_dump(), store.conversation)
-            candidate, assistant_message = apply_instruction(store.current, payload)
-        else:
-            candidate = parse_demo_message(request.message, store.current)
-            assistant_message = "本地演示模式已解析指令并重建参数化模型。配置 LLM_MODE=llm 后可切换真实模型规划。"
-        result = result_for(candidate, request.tolerance, request.angular_tolerance, mode=mode)
+        with store.lock:
+            mode = llm.effective_mode
+            store.record_message("user", request.message)
+            if mode == "llm":
+                payload = llm.structured_instruction(request.message, store.current.model_dump(), store.conversation)
+                candidate, assistant_message = apply_instruction(store.current, payload)
+            else:
+                candidate = parse_demo_message(request.message, store.current)
+                assistant_message = "本地演示模式已解析指令并重建参数化模型。配置 LLM_MODE=llm 后可切换真实模型规划。"
+            result = result_for(candidate, request.tolerance, request.angular_tolerance, mode=mode)
+            store.commit(candidate)
+            store.record_message("assistant", assistant_message)
     except LLMConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMRequestError as exc:
@@ -91,17 +97,18 @@ def chat(request: ChatRequest) -> dict:
     except (LLMOutputError, ModelCommandError, ClarificationRequired, GeometryError) as exc:
         status = 409 if isinstance(exc, ClarificationRequired) else 422
         raise HTTPException(status_code=status, detail=str(exc)) from exc
-    store.commit(candidate)
-    store.record_message("assistant", assistant_message)
     result["assistant_message"] = assistant_message
     result["prompt_mode"] = mode
+    if mode == "llm" and llm.last_usage:
+        result["llm_usage"] = llm.last_usage
     return result
 
 
 @app.post("/api/model/undo")
 def undo() -> dict:
     try:
-        return result_for(store.undo(), 0.5, mode=current_mode())
+        with store.lock:
+            return result_for(store.undo(), 0.5, mode=current_mode())
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -109,7 +116,8 @@ def undo() -> dict:
 @app.post("/api/model/redo")
 def redo() -> dict:
     try:
-        return result_for(store.redo(), 0.5, mode=current_mode())
+        with store.lock:
+            return result_for(store.redo(), 0.5, mode=current_mode())
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

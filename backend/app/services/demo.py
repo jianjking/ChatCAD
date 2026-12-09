@@ -72,6 +72,8 @@ def parse_demo_message(message: str, current: Optional[ModelDocument]) -> ModelD
         base = current or demo_table()
         meta = base.metadata
         return demo_table(float(meta.get("diameter", 1000)), float(meta.get("height", 750)), float(meta.get("top_thickness", 30)), 1, _hole_from_meta(meta))
+    if "长方体" in text:
+        return demo_block_with_hole()
     if current and ("圆桌" in text or (current.metadata.get("kind") == "table" and ("桌子" in text or "桌面" in text or "通孔" in text))):
         meta = current.metadata
         diameter = float(meta.get("diameter", 1000))
@@ -83,7 +85,7 @@ def parse_demo_message(message: str, current: Optional[ModelDocument]) -> ModelD
         if "通孔" in text or "孔" in text:
             hole = _number(text, "直径", hole or 50) if "孔" in text and "直径" in text else (hole or 50)
         return demo_table(diameter, height, float(meta.get("top_thickness", 30)), legs, hole)
-    if "长方体" in text or "通孔" in text:
+    if "通孔" in text:
         return demo_block_with_hole()
     return current or demo_block_with_hole()
 

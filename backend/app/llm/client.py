@@ -32,6 +32,7 @@ class LLMClient:
         self.model = os.getenv("LLM_MODEL", "")
         self.timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", "30"))
         self.max_retries = max(0, min(3, int(os.getenv("LLM_MAX_RETRIES", "2"))))
+        self.last_usage: Dict[str, Any] | None = None
 
     @property
     def enabled(self) -> bool:
@@ -104,7 +105,9 @@ class LLMClient:
         except httpx.RequestError as exc:
             raise LLMRequestError(f"LLM 网络请求失败：{exc}") from exc
         try:
-            content = response.json()["choices"][0]["message"]["content"]
+            response_payload = response.json()
+            self.last_usage = response_payload.get("usage") if isinstance(response_payload.get("usage"), dict) else None
+            content = response_payload["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
             raise LLMOutputError("LLM 响应缺少 choices[0].message.content") from exc
         if not isinstance(content, str):

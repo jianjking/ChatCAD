@@ -24,8 +24,12 @@ class Operation(BaseModel):
             if isinstance(item, (int, float)):
                 if not math.isfinite(float(item)):
                     raise ValueError(f"参数 {name} 必须是有限数字")
+                if abs(float(item)) > 1_000_000:
+                    raise ValueError(f"参数 {name} 超出 1000000 的范围限制")
                 return
             if isinstance(item, list):
+                if len(item) > 1000:
+                    raise ValueError(f"参数 {name} 数组长度不能超过 1000")
                 for index, child in enumerate(item):
                     check(child, f"{name}[{index}]")
                 return

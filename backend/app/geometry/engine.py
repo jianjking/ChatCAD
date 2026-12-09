@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -24,11 +25,53 @@ def _positive(parameters: Dict[str, Any], name: str) -> float:
 
 
 def _vector(parameters: Dict[str, Any], prefix: str = "") -> Tuple[float, float, float]:
-    return (
+    values = (
         float(parameters.get(f"{prefix}x", 0)),
         float(parameters.get(f"{prefix}y", 0)),
         float(parameters.get(f"{prefix}z", 0)),
     )
+    if any(abs(value) > 1_000_000 for value in values):
+        raise GeometryError("坐标参数超出 1000000 mm 限制")
+    return values
+
+
+def _orientation(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> float:
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def _on_segment(a: tuple[float, float], b: tuple[float, float], point: tuple[float, float]) -> bool:
+    return min(a[0], b[0]) <= point[0] <= max(a[0], b[0]) and min(a[1], b[1]) <= point[1] <= max(a[1], b[1])
+
+
+def _segments_intersect(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float], d: tuple[float, float]) -> bool:
+    values = (_orientation(a, b, c), _orientation(a, b, d), _orientation(c, d, a), _orientation(c, d, b))
+    epsilon = 1e-9
+    if values[0] * values[1] < -epsilon and values[2] * values[3] < -epsilon:
+        return True
+    return any(abs(value) <= epsilon and _on_segment(first, second, point) for value, first, second, point in [
+        (values[0], a, b, c), (values[1], a, b, d), (values[2], c, d, a), (values[3], c, d, b)
+    ])
+
+
+def _validate_polygon(points: list[tuple[float, float]]) -> None:
+    if len(points) > 1000:
+        raise GeometryError("sketch 点数不能超过 1000")
+    if len(set(points)) != len(points):
+        raise GeometryError("sketch 不能包含重复点")
+    for index in range(len(points)):
+        a = points[index]
+        b = points[(index + 1) % len(points)]
+        if a == b:
+            raise GeometryError("sketch 不能包含重复相邻点")
+        for other in range(index + 1, len(points)):
+            c = points[other]
+            d = points[(other + 1) % len(points)]
+            if other in {index, (index - 1) % len(points), (index + 1) % len(points)}:
+                continue
+            if index == 0 and other == len(points) - 1:
+                continue
+            if _segments_intersect(a, b, c, d):
+                raise GeometryError("sketch 存在自相交边")
 
 
 def _bounds(shape: cq.Shape) -> dict[str, float]:
@@ -76,7 +119,6 @@ class GeometryEngine:
                 "inputs": operation.inputs,
                 "status": "running",
             }
-            trace.append(entry)
             visiting.add(operation_id)
             try:
                 if operation.type in self.primitive_types:
@@ -85,6 +127,8 @@ class GeometryEngine:
                     result = self._operation(operation, resolve)
                 if not result.isValid():
                     raise GeometryError(f"操作 {operation_id} 生成了无效实体")
+                if operation.type != "sketch" and result.Volume() <= 0:
+                    raise GeometryError(f"操作 {operation_id} 生成了空几何体")
                 cache[operation_id] = result
                 entry.update({
                     "status": "success",
@@ -93,9 +137,11 @@ class GeometryEngine:
                 })
                 if include_mesh:
                     entry["mesh"] = self.mesh(result, 0.8, 0.8)
+                trace.append(entry)
                 return result
             except Exception as exc:
                 entry.update({"status": "error", "error": str(exc)})
+                trace.append(entry)
                 raise
             finally:
                 visiting.discard(operation_id)
@@ -135,6 +181,7 @@ class GeometryEngine:
                 normalized.pop()
             if len(normalized) < 3:
                 raise GeometryError("sketch 必须形成闭合多边形")
+            _validate_polygon(normalized)
             wire = cq.Workplane("XY").polyline(normalized).close().val()
             face = cq.Face.makeFromWires(wire)
             if face.Area() <= 1e-9:
@@ -176,6 +223,8 @@ class GeometryEngine:
             z = (box.zmin + box.zmax) / 2 if through else box.zmax - depth / 2
             x = float(p.get("x", 0))
             y = float(p.get("y", 0))
+            if x - radius < box.xmin or x + radius > box.xmax or y - radius < box.ymin or y + radius > box.ymax:
+                raise GeometryError("孔必须完全位于目标实体的 XY 包围盒内部")
             tool = cq.Workplane("XY").cylinder(height, radius).val().translate(cq.Vector(x, y, z))
             return target.cut(tool)
         if operation.type == "extrude":
@@ -203,7 +252,10 @@ class GeometryEngine:
             axis = _vector(p, "axis_")
             if axis == (0, 0, 0):
                 raise GeometryError("旋转轴不能为零向量")
-            return shape.rotate((0, 0, 0), axis, float(p.get("angle", 0)))
+            angle = float(p.get("angle", 0))
+            if abs(angle) > 36000:
+                raise GeometryError("旋转角度超出限制")
+            return shape.rotate((0, 0, 0), axis, angle)
         raise GeometryError(f"不支持的操作类型: {operation.type}")
 
     def _select_edges(self, shape: cq.Shape, selector: str) -> cq.Workplane:
@@ -255,7 +307,8 @@ class GeometryEngine:
     def export(self, document: ModelDocument, file_format: str, tolerance: float = 0.5, angular_tolerance: float = 0.5) -> Path:
         shape = self.build(document)
         output_dir = Path(tempfile.mkdtemp(prefix="chatcad-"))
-        path = output_dir / f"{document.name.replace(' ', '_')}.{file_format}"
+        safe_name = re.sub(r"[^\w\-.\u4e00-\u9fff]+", "_", document.name).strip("._") or "chatcad_model"
+        path = output_dir / f"{safe_name}.{file_format}"
         if file_format == "json":
             path.write_text(json.dumps(document.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8")
         else:

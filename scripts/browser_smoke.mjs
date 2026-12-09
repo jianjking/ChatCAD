@@ -1,4 +1,15 @@
-import { chromium } from 'playwright'
+import { createRequire } from 'node:module'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const require = createRequire(import.meta.url)
+const frontendPlaywright = resolve(dirname(fileURLToPath(import.meta.url)), '../frontend/node_modules/playwright')
+let chromium
+try {
+  ({ chromium } = require(frontendPlaywright))
+} catch (error) {
+  throw new Error(`找不到 Playwright。请先在 frontend 目录执行 npm install -D playwright。原始错误：${error.message}`)
+}
 
 const browser = await chromium.launch({ headless: true })
 const page = await browser.newPage()

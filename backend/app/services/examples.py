@@ -46,7 +46,7 @@ def l_bracket() -> ModelDocument:
         Operation(id="vertical_blank", type="box", parameters={"length": 10, "width": 30, "height": 80}),
         Operation(id="vertical", type="translate", parameters={"x": -55, "y": 0, "z": 45}, inputs=["vertical_blank"]),
         Operation(id="bracket_union", type="union", inputs=["horizontal", "vertical"]),
-        Operation(id="bracket_hole", type="hole", parameters={"diameter": 12, "x": -55, "y": 0, "through": True}, inputs=["bracket_union"]),
+        Operation(id="bracket_hole", type="hole", parameters={"diameter": 12, "x": -50, "y": 0, "through": True}, inputs=["bracket_union"]),
     ]
     return ModelDocument(name="带通孔 L 形支架", operations=operations, outputs=["bracket_hole"], metadata={"kind": "l_bracket", "hole_diameter": 12})
 

@@ -75,3 +75,6 @@ npm run build
 - [图形学原理](docs/GRAPHICS.md)
 - [开发进度](docs/PROGRESS.md)
 - [测试报告](docs/TEST_REPORT.md)
+- [第三阶段验收表](docs/ACCEPTANCE.md)
+- [已知限制](docs/KNOWN_LIMITATIONS.md)
+- [演示指南](docs/DEMO_GUIDE.md)

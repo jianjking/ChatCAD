@@ -36,6 +36,9 @@ def test_primitives_boolean_transform_and_cycle(engine: GeometryEngine):
     assert engine.build(union).Volume() > engine.build(a := ModelDocument(operations=union.operations[:1], outputs=["a"])).Volume()
     assert engine.build(difference).Volume() > 0
     assert engine.build(intersection).Volume() > 0
+    empty = ModelDocument(operations=[Operation(id="a", type="box", parameters={"length": 10, "width": 10, "height": 10}), Operation(id="b", type="translate", parameters={"x": 100, "y": 0, "z": 0}, inputs=["a"]), Operation(id="i", type="intersect", inputs=["a", "b"])], outputs=["i"])
+    with pytest.raises(GeometryError, match="空几何体"):
+        engine.build(empty)
     cycle = ModelDocument(operations=[Operation(id="a", type="translate", parameters={"x": 1}, inputs=["b"]), Operation(id="b", type="translate", parameters={"x": 1}, inputs=["a"])], outputs=["a"])
     with pytest.raises(GeometryError, match="循环依赖"):
         engine.build(cycle)
@@ -50,6 +53,12 @@ def test_hole_blind_hole_fillet_chamfer_and_extrusion(engine: GeometryEngine):
         assert engine.build(model).isValid()
     sketch = ModelDocument(operations=[Operation(id="profile", type="sketch", parameters={"points": [[0, 0], [20, 0], [20, 10], [0, 10]]}), Operation(id="solid", type="extrude", parameters={"height": 5}, inputs=["profile"])], outputs=["solid"])
     assert engine.build(sketch).Volume() == pytest.approx(1000, rel=1e-5)
+    bowtie = ModelDocument(operations=[Operation(id="profile", type="sketch", parameters={"points": [[0, 0], [20, 20], [0, 20], [20, 0]]})], outputs=["profile"])
+    with pytest.raises(GeometryError, match="自相交"):
+        engine.build(bowtie)
+    outside_hole = ModelDocument(operations=[Operation(id="base", type="box", parameters={"length": 40, "width": 30, "height": 10}), Operation(id="hole", type="hole", parameters={"diameter": 100, "through": True}, inputs=["base"])], outputs=["hole"])
+    with pytest.raises(GeometryError, match="完全位于"):
+        engine.build(outside_hole)
 
 
 def test_examples_are_real_valid_solids(engine: GeometryEngine):
@@ -98,6 +107,15 @@ def test_command_dependency_guard_and_state_roundtrip(tmp_path: Path):
     assert store.redo().metadata["diameter"] == 1200
     reloaded = ModelStateStore(tmp_path / "project.json", current)
     assert reloaded.current.metadata["diameter"] == 1200
+    assert json.loads((tmp_path / "project.json").read_text(encoding="utf-8"))["metadata"]["diameter"] == 1200
+
+
+def test_export_name_is_sanitized(tmp_path: Path):
+    from app.geometry.engine import GeometryEngine
+    model = demo_block_with_hole().model_copy(update={"name": "..\\..\\unsafe/name"})
+    path = GeometryEngine().export(model, "json")
+    assert path.parent.name.startswith("chatcad-")
+    assert ".." not in path.name and "\\" not in path.name and "/" not in path.name
 
 
 def test_llm_modes_and_invalid_output(monkeypatch):
