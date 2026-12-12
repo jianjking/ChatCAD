@@ -77,3 +77,11 @@ class ExperimentRequest(BaseModel):
     model: ModelDocument
     tolerances: List[float] = Field(default_factory=lambda: [0.1, 0.25, 0.5, 1.0, 2.0], min_length=5, max_length=10)
     angular_tolerance: float = Field(default=0.5, gt=0.01, le=30.0)
+
+
+class SettingsSaveRequest(BaseModel):
+    api_key: str = Field(min_length=1, max_length=500)
+
+
+class SettingsTestRequest(BaseModel):
+    api_key: Optional[str] = Field(default=None, max_length=500)

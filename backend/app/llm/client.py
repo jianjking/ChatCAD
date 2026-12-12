@@ -8,6 +8,8 @@ from typing import Any, Dict
 import httpx
 
 from app.llm.prompt import CAD_SYSTEM_PROMPT, build_user_prompt, instruction_schema
+from app.services.secure_store import CredentialStoreError
+from app.services.settings import resolve_runtime_settings
 
 
 class LLMConfigurationError(RuntimeError):
@@ -33,6 +35,19 @@ class LLMClient:
         self.timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", "30"))
         self.max_retries = max(0, min(3, int(os.getenv("LLM_MAX_RETRIES", "2"))))
         self.last_usage: Dict[str, Any] | None = None
+        self.storage_error = ""
+        try:
+            runtime = resolve_runtime_settings()
+        except CredentialStoreError as exc:
+            runtime = None
+            self.storage_error = str(exc)
+        if runtime:
+            self.api_key = runtime.api_key
+            self.base_url = runtime.base_url
+            self.model = runtime.model
+            self.runtime_source = runtime.source
+        else:
+            self.runtime_source = "none"
 
     @property
     def enabled(self) -> bool:
@@ -44,6 +59,8 @@ class LLMClient:
             raise LLMConfigurationError("LLM_MODE 只能是 auto、local-demo 或 llm")
         if self.mode == "local-demo":
             return "local-demo"
+        if self.storage_error and not self.enabled:
+            raise LLMConfigurationError(self.storage_error)
         configured = [bool(self.base_url), bool(self.api_key), bool(self.model)]
         if any(configured) and not all(configured):
             raise LLMConfigurationError("真实 LLM 配置不完整，需要同时设置 LLM_BASE_URL、LLM_API_KEY 和 LLM_MODEL")
@@ -79,6 +96,7 @@ class LLMClient:
             "model": self.model,
             "temperature": 0,
             "messages": messages,
+            "thinking": {"type": "disabled"},
         }
         if include_response_format:
             payload["response_format"] = {"type": "json_schema", "json_schema": {"name": "chatcad_instruction", "strict": True, "schema": instruction_schema()}}

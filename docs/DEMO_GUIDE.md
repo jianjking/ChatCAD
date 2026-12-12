@@ -31,7 +31,13 @@ cd C:\Users\xiaob\Documents\Codex\2026-12-06\files-pasted-by-the-user-chatcad
 
 ## LLM 演示
 
-只有在用户明确提供真实服务配置后，才设置 `LLM_MODE=llm`。未配置时界面会显示本地演示模式，不会把本地解析结果标记成真实 LLM 输出。
+1. 首次打开页面会自动出现“AI 模型设置”弹窗。
+2. 确认服务商为“火山方舟”、模型为“Doubao-Seed-2.1-lite”。
+3. 在 API Key 密码框粘贴密钥，点击“测试连接”，然后点击“保存并启用”。测试连接会消耗少量 Token。
+4. 关闭弹窗后输入自然语言建模要求。顶部状态会显示“真实 LLM 模式”。
+5. 右上角“模型设置”入口可以重新打开弹窗，执行更换或删除密钥。
+
+密钥只经过浏览器提交给本机后端，并保存到当前 Windows 用户的 Credential Manager。不要把密钥写入项目文件、浏览器 localStorage 或聊天消息。未配置时仍可使用本地演示模式。
 
 ## 自动化验收
 
@@ -43,4 +49,4 @@ npx --yes --package @playwright/cli playwright-cli open http://127.0.0.1:5173
 node ..\scripts\browser_smoke.mjs
 ```
 
-截图位置为 `output/playwright/phase3-final.png` 和 `output/playwright/phase3-replay.png`。
+截图位置为 `output/playwright/phase3-final.png`、`output/playwright/phase3-replay.png` 和第四阶段设置界面截图。

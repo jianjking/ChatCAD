@@ -2,18 +2,20 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from app.geometry.engine import GeometryEngine, GeometryError
 from app.llm.client import LLMClient, LLMConfigurationError, LLMOutputError, LLMRequestError
-from app.schemas import BuildRequest, ChatRequest, ExportRequest, ExperimentRequest, ModelDocument
+from app.schemas import BuildRequest, ChatRequest, ExportRequest, ExperimentRequest, ModelDocument, SettingsSaveRequest, SettingsTestRequest
 from app.services.commands import ClarificationRequired, ModelCommandError, apply_instruction
 from app.services.demo import demo_block_with_hole, parse_demo_message
 from app.services.examples import all_examples
 from app.services.experiments import run_mesh_experiment, save_experiment
 from app.services.state import ModelStateStore
+from app.services.secure_store import CredentialStoreError, delete_api_key, set_api_key
+from app.services.settings import public_status, test_connection
 
 
 app = FastAPI(title="ChatCAD API", version="0.2.0")
@@ -21,6 +23,13 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http
 engine = GeometryEngine()
 state_path = Path(__file__).resolve().parents[1] / "data" / "project.json"
 store = ModelStateStore(state_path, demo_block_with_hole())
+LOCAL_ORIGINS = {"http://localhost:5173", "http://127.0.0.1:5173"}
+
+
+def require_local_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    if origin and origin not in LOCAL_ORIGINS:
+        raise HTTPException(status_code=403, detail="配置接口只允许本机 ChatCAD 页面访问")
 
 
 def result_for(document: ModelDocument, tolerance: float, angular_tolerance: float = 0.5, mode: str = "local-demo") -> dict:
@@ -41,7 +50,40 @@ def current_mode() -> str:
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "engine": "CadQuery/OpenCascade", "llm_mode": current_mode()}
+    settings = public_status()
+    return {"status": "ok", "engine": "CadQuery/OpenCascade", "llm_mode": current_mode(), "llm_configured": settings["configured"]}
+
+
+@app.get("/api/settings/status")
+def settings_status(request: Request) -> dict:
+    require_local_origin(request)
+    return public_status()
+
+
+@app.post("/api/settings/save")
+def settings_save(request: Request, payload: SettingsSaveRequest) -> dict:
+    require_local_origin(request)
+    try:
+        set_api_key(payload.api_key)
+    except CredentialStoreError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {**public_status(), "message": "API Key 已保存到 Windows Credential Manager"}
+
+
+@app.post("/api/settings/test")
+def settings_test(request: Request, payload: SettingsTestRequest) -> dict:
+    require_local_origin(request)
+    return test_connection(payload.api_key)
+
+
+@app.delete("/api/settings/key")
+def settings_delete(request: Request) -> dict:
+    require_local_origin(request)
+    try:
+        delete_api_key()
+    except CredentialStoreError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {**public_status(), "message": "API Key 已从 Windows Credential Manager 删除"}
 
 
 @app.get("/api/model/current")

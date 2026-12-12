@@ -32,16 +32,11 @@ npm run dev
 
 ## LLM 配置
 
-默认 `LLM_MODE=auto`。没有完整配置时显示明确的本地演示模式。配置了任意一个真实 LLM 环境变量后，必须同时配置全部三项，否则接口返回配置错误，不会静默回退。
+打开 http://localhost:5173 后，首次访问会自动显示“AI 模型设置”弹窗。粘贴火山方舟 API Key，点击“测试连接”确认网络和鉴权，再点击“保存并启用”。模型和接口地址已经内置为火山方舟 `Doubao-Seed-2.1-lite`、`doubao-seed-2-1-lite-260915` 和 `https://ark.cn-beijing.volces.com/api/v3`，普通用户无需填写。
 
-```powershell
-$env:LLM_MODE='llm'
-$env:LLM_BASE_URL='https://your-openai-compatible-host/v1'
-$env:LLM_API_KEY='your-key'
-$env:LLM_MODEL='your-model'
-```
+保存操作通过本机 FastAPI 完成，API Key 保存在当前 Windows 用户的 Windows Credential Manager 中。前端设置查询只返回“已配置”和连接状态，不返回密钥原文。模型设置入口会一直显示在页面右上角，支持测试连接、更换和删除密钥。
 
-也可以复制 `backend/.env.example` 到本地环境管理工具中。真实 LLM 调用不会在没有用户提供配置时自动发生。
+项目仍兼容已有环境变量配置。只有在没有 Credential Manager 密钥时，才使用完整的 `LLM_BASE_URL`、`LLM_API_KEY` 和 `LLM_MODEL` 环境变量。默认 `LLM_MODE=auto`，图形界面保存的火山方舟密钥会自动启用真实 LLM，无需再设置 `LLM_MODE`。
 
 ## 网格实验
 
