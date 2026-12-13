@@ -2,6 +2,10 @@
 
 基于大语言模型的交互式参数化三维建模系统。当前版本包含真实 CadQuery/OpenCascade 几何、OpenAI-compatible 结构化 LLM 链路、FastAPI 接口与 Three.js 工作台。
 
+![ChatCAD 实际工作台](delivery/screenshots/01-workbench.png)
+
+**课程交付**　[材料索引](delivery/项目基本信息.md) · [使用说明](delivery/项目使用说明.md) · [技术说明](delivery/技术原理与实现说明.md) · [真实截图](delivery/screenshots/README.md) · [实验记录](delivery/测试与实验数据/说明.md)
+
 ## 已实现
 
 - JSON 参数化 DSL，支持长方体、圆柱、球体、圆锥、平移、旋转、并集、差集、交集与拉伸
@@ -9,26 +13,24 @@
 - 60×40×10 mm 长方体中心直径 20 mm 通孔样例
 - 四腿圆桌、多轮修改直径、腿数和中央支撑柱
 - 通孔、盲孔、倒角、圆角、二维草图拉伸
-- 四孔机械底板、圆角机械外壳、五孔法兰盘、L 形支架案例
+- 九个内置案例，含六孔法兰盘、带孔 L 形支架、轴承座、阶梯轴、四腿圆桌、螺旋楼梯、布尔交集、四孔底板、圆角外壳
 - FastAPI 建模、对话、撤销、恢复、STEP/STL/JSON 导出接口
 - 真实建模操作追踪、网格离散化五组精度实验与 CSV/JSON 结果
 - Vue 3 + Three.js 深色 CAD 工作台，实体/线框、网格精度、参数编辑和相机操作
 
-## 启动
+## Windows 启动
+
+首次使用准备 64 位 Python 3.11 和 Node.js 24。在项目根目录打开 PowerShell。
 
 ```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 8000
-
-cd ..\frontend
-npm install
-npm run dev
+python -m venv backend\.venv
+backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+Set-Location frontend
+npm.cmd ci
+Set-Location ..
 ```
 
-浏览器访问 http://localhost:5173 。前端默认请求 http://127.0.0.1:8000。
+以后双击根目录 **启动ChatCAD.bat**。入口检测并复用本机 8000 和 5173 服务，启动成功自动打开 [工作台](http://127.0.0.1:5173/)。首次未配置可关闭弹窗直接选内置案例。服务在后台运行，调试和停止方法见使用说明。
 
 ## LLM 配置
 
@@ -40,28 +42,29 @@ npm run dev
 
 ## 网格实验
 
-前端右侧的“网格实验”按钮会针对同一个精确 CAD 模型执行 0.1、0.25、0.5、1、2 mm 五组离散化，并保存到 `backend/data/mesh_experiment_latest.json` 和 `.csv`。
+前端右侧的“网格实验”按钮会针对同一个精确 CAD 模型执行 0.1、0.25、0.5、1、2 五组线性与角度参数的离散化，并保存到 `backend/data/mesh_experiment_latest.json` 和 `.csv`。
 
 ## 浏览器验收
 
-正常 Windows 环境中启动两个脚本后，可安装 Playwright 并运行：
+启动项目后可选装 Playwright 进行只读浏览器冒烟测试。该检查不会发送聊天消息。
 
 ```powershell
 cd frontend
-npm install -D playwright
-npx playwright install chromium
+npm.cmd install --no-save --package-lock=false playwright
+npx.cmd playwright install chromium
 node ..\scripts\browser_smoke.mjs
 ```
 
 ## 测试
 
+从仓库根目录运行。
+
 ```powershell
 $env:OPENBLAS_NUM_THREADS='1'
-cd ..
 $env:PYTHONPATH='backend'
 backend\.venv\Scripts\python.exe -m pytest backend/tests -q
 cd frontend
-npm run build
+npm.cmd run build
 ```
 
 ## 文档

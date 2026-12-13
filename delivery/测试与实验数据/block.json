@@ -1,0 +1,50 @@
+{
+  "model_name": "60x40x10 通孔样例",
+  "rows": [
+    {
+      "linear_tolerance": 0.1,
+      "angular_tolerance": 0.1,
+      "vertex_count": 530,
+      "triangle_count": 520,
+      "stl_bytes": 26084,
+      "mesh_time_ms": 19.144,
+      "total_time_ms": 61.532
+    },
+    {
+      "linear_tolerance": 0.25,
+      "angular_tolerance": 0.25,
+      "vertex_count": 230,
+      "triangle_count": 220,
+      "stl_bytes": 11084,
+      "mesh_time_ms": 13.556,
+      "total_time_ms": 47.914
+    },
+    {
+      "linear_tolerance": 0.5,
+      "angular_tolerance": 0.5,
+      "vertex_count": 130,
+      "triangle_count": 120,
+      "stl_bytes": 6084,
+      "mesh_time_ms": 10.243,
+      "total_time_ms": 46.166
+    },
+    {
+      "linear_tolerance": 1.0,
+      "angular_tolerance": 1.0,
+      "vertex_count": 78,
+      "triangle_count": 68,
+      "stl_bytes": 3484,
+      "mesh_time_ms": 10.607,
+      "total_time_ms": 45.474
+    },
+    {
+      "linear_tolerance": 2.0,
+      "angular_tolerance": 2.0,
+      "vertex_count": 54,
+      "triangle_count": 44,
+      "stl_bytes": 2284,
+      "mesh_time_ms": 6.471,
+      "total_time_ms": 42.271
+    }
+  ]
+}

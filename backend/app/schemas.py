@@ -51,14 +51,14 @@ class ModelDocument(BaseModel):
 
 class BuildRequest(BaseModel):
     model: ModelDocument
-    tolerance: float = Field(default=0.5, gt=0.05, le=5.0)
+    tolerance: float = Field(default=0.1, gt=0.05, le=5.0)
 
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=500)
     model: Optional[ModelDocument] = None
-    tolerance: float = Field(default=0.5, gt=0.05, le=5.0)
-    angular_tolerance: float = Field(default=0.5, gt=0.01, le=30.0)
+    tolerance: float = Field(default=0.1, gt=0.05, le=5.0)
+    angular_tolerance: float = Field(default=0.1, gt=0.01, le=30.0)
 
 
 class ParameterUpdate(BaseModel):

@@ -1,0 +1,1384 @@
+{
+  "flange": {
+    "schema_version": 1,
+    "units": "mm",
+    "operations": [
+      {
+        "id": "flange_body",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 60,
+          "height": 15
+        },
+        "inputs": []
+      },
+      {
+        "id": "center_hole",
+        "type": "hole",
+        "parameters": {
+          "diameter": 50,
+          "through": true
+        },
+        "inputs": [
+          "flange_body"
+        ]
+      },
+      {
+        "id": "mount_hole_1",
+        "type": "hole",
+        "parameters": {
+          "diameter": 8,
+          "through": true,
+          "x": 45.0,
+          "y": 0.0
+        },
+        "inputs": [
+          "center_hole"
+        ]
+      },
+      {
+        "id": "mount_hole_2",
+        "type": "hole",
+        "parameters": {
+          "diameter": 8,
+          "through": true,
+          "x": 22.500000000000004,
+          "y": 38.97114317029974
+        },
+        "inputs": [
+          "mount_hole_1"
+        ]
+      },
+      {
+        "id": "mount_hole_3",
+        "type": "hole",
+        "parameters": {
+          "diameter": 8,
+          "through": true,
+          "x": -22.49999999999999,
+          "y": 38.97114317029974
+        },
+        "inputs": [
+          "mount_hole_2"
+        ]
+      },
+      {
+        "id": "mount_hole_4",
+        "type": "hole",
+        "parameters": {
+          "diameter": 8,
+          "through": true,
+          "x": -45.0,
+          "y": 5.5109105961630896e-15
+        },
+        "inputs": [
+          "mount_hole_3"
+        ]
+      },
+      {
+        "id": "mount_hole_5",
+        "type": "hole",
+        "parameters": {
+          "diameter": 8,
+          "through": true,
+          "x": -22.50000000000002,
+          "y": -38.97114317029973
+        },
+        "inputs": [
+          "mount_hole_4"
+        ]
+      },
+      {
+        "id": "mount_hole_6",
+        "type": "hole",
+        "parameters": {
+          "diameter": 8,
+          "through": true,
+          "x": 22.500000000000004,
+          "y": -38.97114317029974
+        },
+        "inputs": [
+          "mount_hole_5"
+        ]
+      }
+    ],
+    "outputs": [
+      "mount_hole_6"
+    ],
+    "name": "法兰盘 · 6 个安装孔",
+    "metadata": {
+      "kind": "flange"
+    }
+  },
+  "l_bracket": {
+    "schema_version": 1,
+    "units": "mm",
+    "operations": [
+      {
+        "id": "horizontal",
+        "type": "box",
+        "parameters": {
+          "length": 120,
+          "width": 30,
+          "height": 10
+        },
+        "inputs": []
+      },
+      {
+        "id": "vertical_blank",
+        "type": "box",
+        "parameters": {
+          "length": 10,
+          "width": 30,
+          "height": 80
+        },
+        "inputs": []
+      },
+      {
+        "id": "vertical",
+        "type": "translate",
+        "parameters": {
+          "x": -55,
+          "y": 0,
+          "z": 45
+        },
+        "inputs": [
+          "vertical_blank"
+        ]
+      },
+      {
+        "id": "bracket_union",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "horizontal",
+          "vertical"
+        ]
+      },
+      {
+        "id": "bracket_hole",
+        "type": "hole",
+        "parameters": {
+          "diameter": 12,
+          "x": 40,
+          "y": 0,
+          "through": true
+        },
+        "inputs": [
+          "bracket_union"
+        ]
+      }
+    ],
+    "outputs": [
+      "bracket_hole"
+    ],
+    "name": "L 形安装支架",
+    "metadata": {
+      "kind": "l_bracket",
+      "hole_diameter": 12
+    }
+  },
+  "bearing": {
+    "schema_version": 1,
+    "units": "mm",
+    "operations": [
+      {
+        "id": "foot",
+        "type": "box",
+        "parameters": {
+          "length": 140,
+          "width": 48,
+          "height": 12
+        },
+        "inputs": []
+      },
+      {
+        "id": "mount_left",
+        "type": "hole",
+        "parameters": {
+          "x": -55,
+          "diameter": 12
+        },
+        "inputs": [
+          "foot"
+        ]
+      },
+      {
+        "id": "mount_right",
+        "type": "hole",
+        "parameters": {
+          "x": 55,
+          "diameter": 12
+        },
+        "inputs": [
+          "mount_left"
+        ]
+      },
+      {
+        "id": "web",
+        "type": "box",
+        "parameters": {
+          "length": 70,
+          "width": 28,
+          "height": 42
+        },
+        "inputs": []
+      },
+      {
+        "id": "stand",
+        "type": "translate",
+        "parameters": {
+          "z": 26
+        },
+        "inputs": [
+          "web"
+        ]
+      },
+      {
+        "id": "frame",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "mount_right",
+          "stand"
+        ]
+      },
+      {
+        "id": "boss",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 36,
+          "height": 40
+        },
+        "inputs": []
+      },
+      {
+        "id": "bore",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 22,
+          "height": 60
+        },
+        "inputs": []
+      },
+      {
+        "id": "boss_axis",
+        "type": "rotate",
+        "parameters": {
+          "axis_x": 1,
+          "angle": 90
+        },
+        "inputs": [
+          "boss"
+        ]
+      },
+      {
+        "id": "boss_at",
+        "type": "translate",
+        "parameters": {
+          "z": 46
+        },
+        "inputs": [
+          "boss_axis"
+        ]
+      },
+      {
+        "id": "bore_axis",
+        "type": "rotate",
+        "parameters": {
+          "axis_x": 1,
+          "angle": 90
+        },
+        "inputs": [
+          "bore"
+        ]
+      },
+      {
+        "id": "bore_at",
+        "type": "translate",
+        "parameters": {
+          "z": 46
+        },
+        "inputs": [
+          "bore_axis"
+        ]
+      },
+      {
+        "id": "support",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "frame",
+          "boss_at"
+        ]
+      },
+      {
+        "id": "seat",
+        "type": "subtract",
+        "parameters": {},
+        "inputs": [
+          "support",
+          "bore_at"
+        ]
+      }
+    ],
+    "outputs": [
+      "seat"
+    ],
+    "name": "机械轴承座",
+    "metadata": {}
+  },
+  "shaft": {
+    "schema_version": 1,
+    "units": "mm",
+    "operations": [
+      {
+        "id": "step_0",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 14,
+          "height": 30
+        },
+        "inputs": []
+      },
+      {
+        "id": "at_0",
+        "type": "translate",
+        "parameters": {
+          "z": -65.0
+        },
+        "inputs": [
+          "step_0"
+        ]
+      },
+      {
+        "id": "step_1",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 21,
+          "height": 35
+        },
+        "inputs": []
+      },
+      {
+        "id": "at_1",
+        "type": "translate",
+        "parameters": {
+          "z": -32.5
+        },
+        "inputs": [
+          "step_1"
+        ]
+      },
+      {
+        "id": "join_1",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "at_0",
+          "at_1"
+        ]
+      },
+      {
+        "id": "step_2",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 32,
+          "height": 18
+        },
+        "inputs": []
+      },
+      {
+        "id": "at_2",
+        "type": "translate",
+        "parameters": {
+          "z": -6.0
+        },
+        "inputs": [
+          "step_2"
+        ]
+      },
+      {
+        "id": "join_2",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "join_1",
+          "at_2"
+        ]
+      },
+      {
+        "id": "step_3",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 24,
+          "height": 45
+        },
+        "inputs": []
+      },
+      {
+        "id": "at_3",
+        "type": "translate",
+        "parameters": {
+          "z": 25.5
+        },
+        "inputs": [
+          "step_3"
+        ]
+      },
+      {
+        "id": "join_3",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "join_2",
+          "at_3"
+        ]
+      },
+      {
+        "id": "step_4",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 16,
+          "height": 32
+        },
+        "inputs": []
+      },
+      {
+        "id": "at_4",
+        "type": "translate",
+        "parameters": {
+          "z": 64.0
+        },
+        "inputs": [
+          "step_4"
+        ]
+      },
+      {
+        "id": "join_4",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "join_3",
+          "at_4"
+        ]
+      },
+      {
+        "id": "shaft",
+        "type": "rotate",
+        "parameters": {
+          "axis_y": 1,
+          "angle": 90
+        },
+        "inputs": [
+          "join_4"
+        ]
+      }
+    ],
+    "outputs": [
+      "shaft"
+    ],
+    "name": "多级阶梯轴",
+    "metadata": {}
+  },
+  "four_leg_table": {
+    "schema_version": 1,
+    "units": "mm",
+    "operations": [
+      {
+        "id": "table_top",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 500.0,
+          "height": 30
+        },
+        "inputs": []
+      },
+      {
+        "id": "leg_1",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 32,
+          "height": 720
+        },
+        "inputs": []
+      },
+      {
+        "id": "leg_1_placed",
+        "type": "translate",
+        "parameters": {
+          "x": 415.0,
+          "y": 0.0,
+          "z": -375.0
+        },
+        "inputs": [
+          "leg_1"
+        ]
+      },
+      {
+        "id": "leg_2",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 32,
+          "height": 720
+        },
+        "inputs": []
+      },
+      {
+        "id": "leg_2_placed",
+        "type": "translate",
+        "parameters": {
+          "x": 2.5411421082307578e-14,
+          "y": 415.0,
+          "z": -375.0
+        },
+        "inputs": [
+          "leg_2"
+        ]
+      },
+      {
+        "id": "leg_3",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 32,
+          "height": 720
+        },
+        "inputs": []
+      },
+      {
+        "id": "leg_3_placed",
+        "type": "translate",
+        "parameters": {
+          "x": -415.0,
+          "y": 5.0822842164615156e-14,
+          "z": -375.0
+        },
+        "inputs": [
+          "leg_3"
+        ]
+      },
+      {
+        "id": "leg_4",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 32,
+          "height": 720
+        },
+        "inputs": []
+      },
+      {
+        "id": "leg_4_placed",
+        "type": "translate",
+        "parameters": {
+          "x": -7.623426324692273e-14,
+          "y": -415.0,
+          "z": -375.0
+        },
+        "inputs": [
+          "leg_4"
+        ]
+      },
+      {
+        "id": "join_1",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "table_top",
+          "leg_1_placed"
+        ]
+      },
+      {
+        "id": "join_2",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "join_1",
+          "leg_2_placed"
+        ]
+      },
+      {
+        "id": "join_3",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "join_2",
+          "leg_3_placed"
+        ]
+      },
+      {
+        "id": "table_result",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "join_3",
+          "leg_4_placed"
+        ]
+      }
+    ],
+    "outputs": [
+      "table_result"
+    ],
+    "name": "四腿圆桌",
+    "metadata": {
+      "kind": "table",
+      "diameter": 1000,
+      "height": 750,
+      "top_thickness": 30,
+      "legs": 4,
+      "hole_diameter": null
+    }
+  },
+  "stairs": {
+    "schema_version": 1,
+    "units": "mm",
+    "operations": [
+      {
+        "id": "column",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 11,
+          "height": 260
+        },
+        "inputs": []
+      },
+      {
+        "id": "tread",
+        "type": "box",
+        "parameters": {
+          "length": 92,
+          "width": 30,
+          "height": 5
+        },
+        "inputs": []
+      },
+      {
+        "id": "corner",
+        "type": "fillet",
+        "parameters": {
+          "radius": 4,
+          "selector": "vertical"
+        },
+        "inputs": [
+          "tread"
+        ]
+      },
+      {
+        "id": "post",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 1.8,
+          "height": 46
+        },
+        "inputs": []
+      },
+      {
+        "id": "rail",
+        "type": "translate",
+        "parameters": {
+          "x": 42,
+          "z": 24
+        },
+        "inputs": [
+          "post"
+        ]
+      },
+      {
+        "id": "unit",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "corner",
+          "rail"
+        ]
+      },
+      {
+        "id": "level_0",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": -120.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_0",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 0
+        },
+        "inputs": [
+          "level_0"
+        ]
+      },
+      {
+        "id": "flight_0",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "column",
+          "turn_0"
+        ]
+      },
+      {
+        "id": "level_1",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": -104.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_1",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 27
+        },
+        "inputs": [
+          "level_1"
+        ]
+      },
+      {
+        "id": "flight_1",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_0",
+          "turn_1"
+        ]
+      },
+      {
+        "id": "level_2",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": -88.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_2",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 54
+        },
+        "inputs": [
+          "level_2"
+        ]
+      },
+      {
+        "id": "flight_2",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_1",
+          "turn_2"
+        ]
+      },
+      {
+        "id": "level_3",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": -72.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_3",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 81
+        },
+        "inputs": [
+          "level_3"
+        ]
+      },
+      {
+        "id": "flight_3",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_2",
+          "turn_3"
+        ]
+      },
+      {
+        "id": "level_4",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": -56.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_4",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 108
+        },
+        "inputs": [
+          "level_4"
+        ]
+      },
+      {
+        "id": "flight_4",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_3",
+          "turn_4"
+        ]
+      },
+      {
+        "id": "level_5",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": -40.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_5",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 135
+        },
+        "inputs": [
+          "level_5"
+        ]
+      },
+      {
+        "id": "flight_5",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_4",
+          "turn_5"
+        ]
+      },
+      {
+        "id": "level_6",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": -24.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_6",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 162
+        },
+        "inputs": [
+          "level_6"
+        ]
+      },
+      {
+        "id": "flight_6",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_5",
+          "turn_6"
+        ]
+      },
+      {
+        "id": "level_7",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": -8.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_7",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 189
+        },
+        "inputs": [
+          "level_7"
+        ]
+      },
+      {
+        "id": "flight_7",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_6",
+          "turn_7"
+        ]
+      },
+      {
+        "id": "level_8",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": 8.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_8",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 216
+        },
+        "inputs": [
+          "level_8"
+        ]
+      },
+      {
+        "id": "flight_8",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_7",
+          "turn_8"
+        ]
+      },
+      {
+        "id": "level_9",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": 24.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_9",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 243
+        },
+        "inputs": [
+          "level_9"
+        ]
+      },
+      {
+        "id": "flight_9",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_8",
+          "turn_9"
+        ]
+      },
+      {
+        "id": "level_10",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": 40.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_10",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 270
+        },
+        "inputs": [
+          "level_10"
+        ]
+      },
+      {
+        "id": "flight_10",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_9",
+          "turn_10"
+        ]
+      },
+      {
+        "id": "level_11",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": 56.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_11",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 297
+        },
+        "inputs": [
+          "level_11"
+        ]
+      },
+      {
+        "id": "flight_11",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_10",
+          "turn_11"
+        ]
+      },
+      {
+        "id": "level_12",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": 72.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_12",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 324
+        },
+        "inputs": [
+          "level_12"
+        ]
+      },
+      {
+        "id": "flight_12",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_11",
+          "turn_12"
+        ]
+      },
+      {
+        "id": "level_13",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": 88.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_13",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 351
+        },
+        "inputs": [
+          "level_13"
+        ]
+      },
+      {
+        "id": "flight_13",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_12",
+          "turn_13"
+        ]
+      },
+      {
+        "id": "level_14",
+        "type": "translate",
+        "parameters": {
+          "x": 50,
+          "z": 104.0
+        },
+        "inputs": [
+          "unit"
+        ]
+      },
+      {
+        "id": "turn_14",
+        "type": "rotate",
+        "parameters": {
+          "axis_z": 1,
+          "angle": 378
+        },
+        "inputs": [
+          "level_14"
+        ]
+      },
+      {
+        "id": "flight_14",
+        "type": "union",
+        "parameters": {},
+        "inputs": [
+          "flight_13",
+          "turn_14"
+        ]
+      }
+    ],
+    "outputs": [
+      "flight_14"
+    ],
+    "name": "螺旋楼梯 · 15 级",
+    "metadata": {}
+  },
+  "intersection": {
+    "schema_version": 1,
+    "units": "mm",
+    "operations": [
+      {
+        "id": "cube",
+        "type": "box",
+        "parameters": {
+          "length": 80,
+          "width": 80,
+          "height": 80
+        },
+        "inputs": []
+      },
+      {
+        "id": "ball",
+        "type": "sphere",
+        "parameters": {
+          "radius": 50
+        },
+        "inputs": []
+      },
+      {
+        "id": "common",
+        "type": "intersect",
+        "parameters": {},
+        "inputs": [
+          "cube",
+          "ball"
+        ]
+      }
+    ],
+    "outputs": [
+      "common"
+    ],
+    "name": "球与立方体交集",
+    "metadata": {}
+  },
+  "mechanical_base": {
+    "schema_version": 1,
+    "units": "mm",
+    "operations": [
+      {
+        "id": "base",
+        "type": "box",
+        "parameters": {
+          "length": 160,
+          "width": 100,
+          "height": 12
+        },
+        "inputs": []
+      },
+      {
+        "id": "mount_tool_1",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 6,
+          "height": 20
+        },
+        "inputs": []
+      },
+      {
+        "id": "mount_tool_1_placed",
+        "type": "translate",
+        "parameters": {
+          "x": -60,
+          "y": -35,
+          "z": 0
+        },
+        "inputs": [
+          "mount_tool_1"
+        ]
+      },
+      {
+        "id": "mount_hole_1",
+        "type": "subtract",
+        "parameters": {},
+        "inputs": [
+          "base",
+          "mount_tool_1_placed"
+        ]
+      },
+      {
+        "id": "mount_tool_2",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 6,
+          "height": 20
+        },
+        "inputs": []
+      },
+      {
+        "id": "mount_tool_2_placed",
+        "type": "translate",
+        "parameters": {
+          "x": 60,
+          "y": -35,
+          "z": 0
+        },
+        "inputs": [
+          "mount_tool_2"
+        ]
+      },
+      {
+        "id": "mount_hole_2",
+        "type": "subtract",
+        "parameters": {},
+        "inputs": [
+          "mount_hole_1",
+          "mount_tool_2_placed"
+        ]
+      },
+      {
+        "id": "mount_tool_3",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 6,
+          "height": 20
+        },
+        "inputs": []
+      },
+      {
+        "id": "mount_tool_3_placed",
+        "type": "translate",
+        "parameters": {
+          "x": 60,
+          "y": 35,
+          "z": 0
+        },
+        "inputs": [
+          "mount_tool_3"
+        ]
+      },
+      {
+        "id": "mount_hole_3",
+        "type": "subtract",
+        "parameters": {},
+        "inputs": [
+          "mount_hole_2",
+          "mount_tool_3_placed"
+        ]
+      },
+      {
+        "id": "mount_tool_4",
+        "type": "cylinder",
+        "parameters": {
+          "radius": 6,
+          "height": 20
+        },
+        "inputs": []
+      },
+      {
+        "id": "mount_tool_4_placed",
+        "type": "translate",
+        "parameters": {
+          "x": -60,
+          "y": 35,
+          "z": 0
+        },
+        "inputs": [
+          "mount_tool_4"
+        ]
+      },
+      {
+        "id": "mount_hole_4",
+        "type": "subtract",
+        "parameters": {},
+        "inputs": [
+          "mount_hole_3",
+          "mount_tool_4_placed"
+        ]
+      }
+    ],
+    "outputs": [
+      "mount_hole_4"
+    ],
+    "name": "四孔机械底板",
+    "metadata": {
+      "kind": "mechanical_base",
+      "dimensions": "160x100x12",
+      "holes": 4
+    }
+  },
+  "rounded_housing": {
+    "schema_version": 1,
+    "units": "mm",
+    "operations": [
+      {
+        "id": "housing_blank",
+        "type": "box",
+        "parameters": {
+          "length": 100,
+          "width": 80,
+          "height": 50
+        },
+        "inputs": []
+      },
+      {
+        "id": "housing_round",
+        "type": "fillet",
+        "parameters": {
+          "radius": 6,
+          "selector": "all"
+        },
+        "inputs": [
+          "housing_blank"
+        ]
+      }
+    ],
+    "outputs": [
+      "housing_round"
+    ],
+    "name": "圆角机械外壳",
+    "metadata": {
+      "kind": "rounded_housing",
+      "radius": 6
+    }
+  }
+}

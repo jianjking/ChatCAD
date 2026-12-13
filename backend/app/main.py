@@ -51,7 +51,7 @@ def current_mode() -> str:
 def view_for(document: ModelDocument) -> dict:
     mode = current_mode()
     if document.operations or document.outputs:
-        return result_for(document, 0.5, mode=mode)
+        return result_for(document, 0.1, 0.1, mode=mode)
     return {
         "model": document.model_dump(), "mode": mode, "trace": [],
         "vertices": [], "indices": [], "vertex_count": 0, "triangle_count": 0,
@@ -116,11 +116,20 @@ def get_trace(include_mesh: bool = False) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.post("/api/model/preview")
+def preview(request: BuildRequest) -> dict:
+    # Display-only changes must leave both project history and conversation intact.
+    try:
+        return result_for(request.model, request.tolerance, request.tolerance, mode=current_mode())
+    except GeometryError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.post("/api/model/build")
 def build(request: BuildRequest) -> dict:
     try:
         with store.lock:
-            result = result_for(request.model, request.tolerance, mode=current_mode())
+            result = result_for(request.model, request.tolerance, request.tolerance, mode=current_mode())
             store.commit(request.model)
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -144,6 +153,9 @@ def chat(request: ChatRequest) -> dict:
             else:
                 candidate = parse_demo_message(request.message, store.current)
                 assistant_message = "本地演示模式已重建参数化模型。可在右上角的模型设置中启用在线建模。"
+            if mode == "llm":
+                candidate.metadata.pop("example", None)
+                candidate.metadata["generated"] = True
             result = result_for(candidate, request.tolerance, request.angular_tolerance, mode=mode)
             store.commit(candidate)
             store.record_message("user", request.message)
@@ -205,7 +217,7 @@ def example(name: str) -> dict:
     if model is None:
         raise HTTPException(status_code=404, detail=f"不存在的案例: {name}")
     try:
-        return result_for(model, 0.5, mode="example")
+        return result_for(model, 0.1, 0.1, mode="example")
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

@@ -8,3 +8,12 @@ backend/.venv/
 frontend/node_modules/
 frontend/dist/
 .playwright-cli/
+
+.env.*
+!.env.example
+.venv/
+node_modules/
+*.log
+*.tsbuildinfo
+/work/
+/outputs/

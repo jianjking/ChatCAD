@@ -136,7 +136,7 @@ class GeometryEngine:
                     "bounds": _bounds(result),
                 })
                 if include_mesh:
-                    entry["mesh"] = self.mesh(result, 0.8, 0.8)
+                    entry["mesh"] = self.mesh(result, 0.25, 0.25)
                 trace.append(entry)
                 return result
             except Exception as exc:
@@ -167,7 +167,11 @@ class GeometryEngine:
             top_radius = float(p.get("top_radius", 0))
             if top_radius < 0:
                 raise GeometryError("参数 top_radius 不能小于 0")
-            return cq.Workplane("XY").cone(_positive(p, "height"), _positive(p, "radius"), top_radius).val()
+            height = _positive(p, "height")
+            radius = _positive(p, "radius")
+            if radius == top_radius:
+                return cq.Workplane("XY").cylinder(height, radius).val()
+            return cq.Solid.makeCone(radius, top_radius, height, (0, 0, -height / 2))
         if operation.type == "sketch":
             points = p.get("points")
             if not isinstance(points, list) or len(points) < 3:

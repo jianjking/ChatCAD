@@ -62,7 +62,7 @@ def test_hole_blind_hole_fillet_chamfer_and_extrusion(engine: GeometryEngine):
 
 
 def test_examples_are_real_valid_solids(engine: GeometryEngine):
-    assert set(all_examples()) == {"mechanical_base", "rounded_housing", "flange", "l_bracket", "four_leg_table"}
+    assert set(all_examples()) == {"mechanical_base", "rounded_housing", "flange", "l_bracket", "four_leg_table", "bearing", "shaft", "stairs", "intersection"}
     for model in all_examples().values():
         shape, trace = engine.build_with_trace(model)
         assert shape.isValid() and shape.Volume() > 0
@@ -183,3 +183,36 @@ def test_mesh_experiment_api_writes_real_data(monkeypatch, tmp_path: Path):
     assert len(result["rows"]) == 5
     assert all(row["triangle_count"] > 0 and row["stl_bytes"] > 100 for row in result["rows"])
     assert Path(result["json_path"]).exists() and Path(result["csv_path"]).exists()
+
+
+@pytest.mark.parametrize("holes,height", [(6, 15), (8, 15), (8, 25)])
+def test_flange_volume(engine, holes, height):
+    from app.services.examples import flange
+    document = flange(holes, height)
+    expected = math.pi * (60**2 - 25**2 - holes * 4**2) * height
+    meshes = [engine.mesh(engine.build(document), t, t) for t in (0.1, 2)]
+    assert all(m["volume"] == pytest.approx(expected) for m in meshes)
+    assert meshes[0]["triangle_count"] > meshes[1]["triangle_count"]
+
+
+def test_preview_does_not_commit(monkeypatch, tmp_path):
+    import app.main as main
+    from app.services.examples import flange
+    store = ModelStateStore(tmp_path / "project.json", demo_block_with_hole())
+    monkeypatch.setattr(main, "store", store)
+    client = TestClient(app)
+    payload = {"model": flange().model_dump(), "tolerance": 2}
+    coarse = client.post("/api/model/preview", json=payload).json()
+    fine = client.post("/api/model/preview", json={"model": payload["model"]}).json()
+    assert coarse["triangle_count"] < fine["triangle_count"]
+    assert coarse["volume"] == pytest.approx(fine["volume"])
+    assert store.version == 0 and len(store.history) == 1
+    assert not store.state_path.exists()
+
+
+def test_cone_center_and_volume(engine):
+    op = Operation(id="tip", type="cone", parameters=dict(radius=10, height=30))
+    shape = engine.build(ModelDocument(operations=[op], outputs=["tip"]))
+    assert shape.Volume() == pytest.approx(math.pi * 1000)
+    assert shape.BoundingBox().zmin == pytest.approx(-15)
+    assert shape.BoundingBox().zmax == pytest.approx(15)

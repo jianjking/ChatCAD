@@ -1,0 +1,50 @@
+{
+  "model_name": "法兰盘 · 6 个安装孔",
+  "rows": [
+    {
+      "linear_tolerance": 0.1,
+      "angular_tolerance": 0.1,
+      "vertex_count": 4048,
+      "triangle_count": 4056,
+      "stl_bytes": 202884,
+      "mesh_time_ms": 440.614,
+      "total_time_ms": 1269.229
+    },
+    {
+      "linear_tolerance": 0.25,
+      "angular_tolerance": 0.25,
+      "vertex_count": 1648,
+      "triangle_count": 1656,
+      "stl_bytes": 82884,
+      "mesh_time_ms": 177.054,
+      "total_time_ms": 972.671
+    },
+    {
+      "linear_tolerance": 0.5,
+      "angular_tolerance": 0.5,
+      "vertex_count": 848,
+      "triangle_count": 856,
+      "stl_bytes": 42884,
+      "mesh_time_ms": 108.883,
+      "total_time_ms": 885.32
+    },
+    {
+      "linear_tolerance": 1.0,
+      "angular_tolerance": 1.0,
+      "vertex_count": 432,
+      "triangle_count": 440,
+      "stl_bytes": 22084,
+      "mesh_time_ms": 80.163,
+      "total_time_ms": 812.43
+    },
+    {
+      "linear_tolerance": 2.0,
+      "angular_tolerance": 2.0,
+      "vertex_count": 240,
+      "triangle_count": 248,
+      "stl_bytes": 12484,
+      "mesh_time_ms": 69.649,
+      "total_time_ms": 850.024
+    }
+  ]
+}
