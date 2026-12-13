@@ -13,7 +13,7 @@ const viewport = ref<HTMLDivElement>()
 const result = ref<BuildResult | null>(null)
 const model = ref<Model | null>(null)
 const message = ref('')
-const messages = ref([{ role: 'assistant', text: '欢迎使用 ChatCAD。本地演示模式已启用，试试“生成一个直径1000毫米、高750毫米、桌面厚度30毫米的四腿圆桌”。' }])
+const messages = ref([{ role: 'assistant', text: '欢迎使用 ChatCAD。请输入自然语言建模要求。' }])
 const loading = ref(false)
 const error = ref('')
 const displayMode = ref<'solid' | 'wire'>('solid')
@@ -42,8 +42,13 @@ let replayTimer: number | undefined
 
 const operations = computed(() => model.value?.operations ?? [])
 const tableMeta = computed(() => model.value?.metadata ?? {})
-const sizeText = computed(() => result.value ? `${result.value.bounds.x.toFixed(1)} × ${result.value.bounds.y.toFixed(1)} × ${result.value.bounds.z.toFixed(1)} mm` : '—')
-const modeLabel = computed(() => result.value?.mode === 'llm' ? '真实 LLM 模式' : result.value?.mode === 'configuration-error' ? 'LLM 配置错误' : '本地演示模式')
+const sizeText = computed(() => result.value?.valid ? `${result.value.bounds.x.toFixed(1)} × ${result.value.bounds.y.toFixed(1)} × ${result.value.bounds.z.toFixed(1)} mm` : '—')
+const modeLabel = computed(() => {
+  if (!result.value) return '等待后端连接'
+  if (result.value.mode === 'llm') return '真实 LLM 模式'
+  if (result.value.mode === 'configuration-error') return 'LLM 配置错误'
+  return '本地演示模式'
+})
 const settingsStatusLabel = computed(() => ({ unconfigured: '未配置', checking: '检测中', connected: '连接成功', failed: '连接失败', 'storage-error': '安全存储不可用' }[settingsStatus.value]))
 const replayLabel = computed(() => replayMode.value ? `回放中 · Step ${replayIndex.value + 1}/${replayTrace.value.length}` : '')
 const maxTriangles = computed(() => Math.max(1, ...experimentRows.value.map(row => row.triangle_count || 0)))
@@ -79,7 +84,7 @@ function setSceneMesh(data: any, shouldFit = true) {
   mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: '#33c3a6', metalness: 0.28, roughness: 0.32, side: THREE.DoubleSide }))
   wire = new THREE.LineSegments(new THREE.WireframeGeometry(geometry), new THREE.LineBasicMaterial({ color: '#b5fff1', transparent: true, opacity: 0.28 }))
   scene.add(mesh); scene.add(wire); wire.visible = displayMode.value === 'wire'; mesh.visible = displayMode.value === 'solid'
-  if (shouldFit) fitCamera(data)
+  if (shouldFit && data.vertex_count > 0) fitCamera(data)
 }
 function updateMesh(data: BuildResult) {
   clearReplayTimer(); replayMode.value = false; replayIndex.value = -1
@@ -141,13 +146,13 @@ onBeforeUnmount(() => { clearReplayTimer(); window.removeEventListener('resize',
     </header>
     <main class="workspace">
       <aside class="left-panel panel">
-        <div class="panel-heading"><span>AI 建模助手</span><em>{{ result?.mode === 'llm' ? 'LLM' : 'LOCAL' }}</em></div>
+        <div class="panel-heading"><span>AI 建模助手</span><em>{{ result?.mode === 'llm' ? 'LLM' : result?.mode === 'local-demo' ? 'LOCAL' : '—' }}</em></div>
         <div class="chat-list"><div v-for="(item, index) in messages" :key="index" :class="['chat-bubble', item.role]"><span class="avatar">{{ item.role === 'assistant' ? '✦' : 'U' }}</span><p>{{ item.text }}</p></div></div>
         <div class="quick-prompts"><span>快捷指令</span><button @click="message='生成一个四腿圆桌，直径1000毫米，高750毫米，桌面厚度30毫米'">四腿圆桌</button><button @click="message='将桌面直径修改为1200毫米'">修改直径</button><button @click="message='把四条桌腿改成一根中央支撑柱'">中央支撑柱</button></div>
         <div class="composer"><textarea v-model="message" placeholder="描述你想要创建或修改的模型..." @keydown.enter.exact.prevent="sendMessage"></textarea><button class="send-btn" :disabled="loading" @click="sendMessage">{{ loading ? '…' : '↑' }}</button></div>
         <div class="notice"><span>⌁</span><div><strong>参数化建模</strong><small>每次修改都会重建真实 CAD 几何，保持可编辑。</small></div></div>
       </aside>
-      <section class="viewport-panel panel"><div class="viewport-toolbar"><span class="crumb">项目 / <b>{{ model?.name || '未命名模型' }}</b></span><div class="view-actions"><button :class="{active: displayMode==='solid'}" @click="displayMode='solid'">实体</button><button :class="{active: displayMode==='wire'}" @click="displayMode='wire'">线框</button><button :class="{active: projection==='perspective'}" @click="setProjection('perspective')">透视</button><button :class="{active: projection==='orthographic'}" @click="setProjection('orthographic')">正交</button><button @click="loadCurrent">适配</button></div></div><div ref="viewport" class="viewport"><canvas ref="canvas"></canvas><div class="axis-labels"><span class="x">X</span><span class="y">Y</span><span class="z">Z</span></div><div class="view-hint">拖动旋转 · 滚轮缩放 · 右键平移</div></div><div class="viewport-footer"><span><i class="dot green"></i> 实体有效</span><span>单位：mm</span><span>容差：{{ tolerance.toFixed(2) }} mm</span><label>网格精度 <input v-model.number="tolerance" type="range" min="0.1" max="2" step="0.1"></label></div></section>
+      <section class="viewport-panel panel"><div class="viewport-toolbar"><span class="crumb">项目 / <b>{{ model?.name || '未命名模型' }}</b></span><div class="view-actions"><button :class="{active: displayMode==='solid'}" @click="displayMode='solid'">实体</button><button :class="{active: displayMode==='wire'}" @click="displayMode='wire'">线框</button><button :class="{active: projection==='perspective'}" @click="setProjection('perspective')">透视</button><button :class="{active: projection==='orthographic'}" @click="setProjection('orthographic')">正交</button><button @click="loadCurrent">适配</button></div></div><div ref="viewport" class="viewport"><canvas ref="canvas"></canvas><div class="axis-labels"><span class="x">X</span><span class="y">Y</span><span class="z">Z</span></div><div class="view-hint">拖动旋转 · 滚轮缩放 · 右键平移</div></div><div class="viewport-footer"><span><i class="dot green"></i> {{ result?.valid ? '实体有效' : '暂无实体' }}</span><span>单位：mm</span><span>容差：{{ tolerance.toFixed(2) }} mm</span><label>网格精度 <input v-model.number="tolerance" type="range" min="0.1" max="2" step="0.1"></label></div></section>
       <aside class="right-panel panel"><div class="panel-heading"><span>模型检查器</span><span class="valid-badge">● {{ result?.valid ? 'VALID' : '—' }}</span></div><div class="inspector-section"><div class="section-title">模型结构 <small>{{ operations.length }} 个操作</small></div><div class="tree"><div v-for="operation in operations" :key="operation.id" class="tree-item"><span class="tree-icon">{{ ['box','cylinder','sphere','cone','sketch'].includes(operation.type) ? '◇' : '⌘' }}</span><span>{{ operation.id }}</span><code>{{ operation.type }}</code></div></div></div><div class="inspector-section"><div class="section-title">参数编辑 <small>mm</small></div><div v-for="operation in operations.filter(item => ['box','cylinder','sphere','cone','sketch'].includes(item.type))" :key="operation.id" class="operation-card"><div class="operation-title"><span>{{ operation.id }}</span><code>{{ operation.type }}</code></div><template v-if="operation.type === 'sketch' && Array.isArray(operation.parameters.points)"><label v-for="(point, index) in operation.parameters.points" :key="index"><span>点 {{ Number(index) + 1 }} X</span><input :value="point[0]" type="number" step="1" @change="editSketchPoint(operation, Number(index), 0, ($event.target as HTMLInputElement).value)"><span>Y</span><input :value="point[1]" type="number" step="1" @change="editSketchPoint(operation, Number(index), 1, ($event.target as HTMLInputElement).value)"></label></template><template v-else><label v-for="(value, key) in operation.parameters" :key="key"><span>{{ key }}</span><input v-if="typeof value === 'number'" :value="value" type="number" min="0.01" step="1" @change="editParameter(operation, String(key), ($event.target as HTMLInputElement).value)"></label></template></div></div><div class="inspector-section stats"><div class="section-title">几何统计 <button class="mini-button" @click="runExperiment">网格实验</button></div><div class="stat-grid"><div><small>包围盒尺寸</small><strong>{{ sizeText }}</strong></div><div><small>体积</small><strong>{{ result?.volume.toFixed(1) || '—' }} mm³</strong></div><div><small>顶点</small><strong>{{ result?.vertex_count || '—' }}</strong></div><div><small>三角面</small><strong>{{ result?.triangle_count || '—' }}</strong></div></div><div v-if="experimentRows.length" class="experiment-table"><div class="experiment-head"><span>线性/角度</span><span>三角面</span><span>STL</span></div><div v-for="row in experimentRows" :key="row.linear_tolerance"><span>{{ row.linear_tolerance }} / {{ row.angular_tolerance }}°</span><span>{{ row.triangle_count }}</span><span>{{ row.stl_bytes }} B</span><div class="metric-bars"><i :style="{width: `${row.triangle_count / maxTriangles * 100}%`}"></i><b :style="{width: `${row.mesh_time_ms / maxMeshTime * 100}%`}"></b></div></div></div></div><div class="inspector-section trace-section"><div class="section-title">真实建模记录 <small>{{ result?.trace?.length || 0 }} 步</small></div><div class="replay-banner" v-if="replayMode">{{ replayLabel }}</div><div class="replay-controls"><button class="mini-button" @click="loadReplay">回放</button><button class="mini-button" :disabled="!replayMode" @click="replayPrevious">上一步</button><button class="mini-button" :disabled="!replayMode" @click="toggleReplay">{{ replayPlaying ? '暂停' : '播放' }}</button><button class="mini-button" :disabled="!replayMode" @click="replayNext">下一步</button><button class="mini-button" :disabled="!replayMode" @click="returnFinalModel">最终模型</button></div><button v-for="(step, index) in result?.trace || []" :key="step.id" class="trace-item trace-button" :disabled="!replayTrace[index]" @click="selectReplayStep(index)"><span class="trace-dot" :class="step.status"></span><span>{{ index + 1 }} · {{ step.id }} · {{ step.type }}</span><small>{{ step.duration_ms }} ms</small></button></div><div v-if="error" class="error-box">{{ error }}</div></aside>
     </main>
     <div v-if="settingsOpen" class="settings-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title">

@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Operation(BaseModel):
@@ -62,9 +62,11 @@ class ChatRequest(BaseModel):
 
 
 class ParameterUpdate(BaseModel):
-    operation_id: str
-    parameter: str
-    value: float
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+    operation_id: str = Field(min_length=1, max_length=64)
+    parameter: str = Field(min_length=1)
+    value: float | bool | str | list[list[float]]
 
 
 class ExportRequest(BaseModel):

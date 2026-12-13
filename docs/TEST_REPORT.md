@@ -55,4 +55,22 @@ npx --yes --package @playwright/cli playwright-cli open http://127.0.0.1:5173
 | 前端生产构建 | PASS | `npm run build` |
 | 后端回归 | PASS | 18 项 pytest 全部通过 |
 
-当前没有用户真实 API Key，真实豆包连接和自然语言生成 CAD 的网络验收保留给用户从图形弹窗完成。项目未在日志、截图、测试报告或仓库中保存任何真实密钥。
+以上 18 项为第四阶段初次交付时的测试结果。实际使用后的修复与在线复验见下文。
+
+## 第四阶段连续建模修复复验（2026-12-13）
+
+旧提交 `562532d` 发给方舟的 Schema 在顶层只要求 `action`，同时允许 `operation` 与 `operations`，且未声明 `outputs`。旧客户端只检查 action 是否在白名单内，任何缺少 `operation` 的 `add_operation` 都能进入命令层并报错。原故障响应没有保留，因此无法确定当时豆包是否返回了 `operations` 数组。使用旧客户端对保存的 `cyl1` 实际重放，方舟返回的开孔指令带有 `operation.inputs=["cyl1"]`，但缺少 `outputs`。命令应用后，输出仍为 `cyl1`，因此即使接受了指令也不会显示孔。
+
+旧提示词已发送包含 ID、类型、参数、依赖和输出的当前模型。旧 Schema 的 `updates.items` 列出了必填字段，却没有定义这些字段的 `properties` 和类型。使用旧客户端实际重放改高指令，方舟响应的更新项缺少有效的 `operation_id`，命令层复现空 ID 拒绝。旧代码还先把本轮用户消息写入历史，再构造提示词，使本轮文本重复，且失败的编辑意图留在后续上下文。
+
+修复后的服务从同一套 Pydantic 指令模型生成方舟 JSON Schema，并在本地验证每种 action 的必填字段。按当前快照校验真实 ID、依赖和输出。缺字段、格式异常及引用无效会在预算内重新请求模型，失败时保留已提交模型和历史。启动欢迎语改为通用建模提示，本地解析的回复由本地模式发出。
+
+| 检查 | 实际结果 |
+|---|---|
+| 后端全部 pytest | 26 项通过，含原有 18 项 |
+| 协议 Mock 回归 | 验证非 JSON、缺少 `operation`、`updates` 字段不全、错误 ID、白名单、重试上限、Schema 拒绝后的 JSON 模式、多轮上下文和非法几何不提交 |
+| 前端构建 | `npm run build` 成功，有 Vite 的包体积提示 |
+| 前端 Vitest | 已运行 `npm test`，仓库没有 Vitest 测试文件 |
+| 真实豆包与 Playwright | 从空白项目完成 A/B/C，并通过拓扑、精确体积、撤销、恢复、回放、STL 下载和重启后重开项目验证 |
+
+三个实际方舟请求 ID、几何结果和截图链接见[第四阶段验收](ACCEPTANCE_PHASE4.md)。方舟支持的 Schema 关键字与输出格式见[结构化输出官方文档](https://docs.volcengine.com/docs/ark/structured-output-beta?lang=zh)。

@@ -1,69 +1,30 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict
+from typing import Any
+
+from app.llm.protocol import INSTRUCTION_SCHEMA
 
 
-CAD_SYSTEM_PROMPT = """你是 ChatCAD 的参数化 CAD 建模规划器。你只负责把中文自然语言转换为安全的结构化 JSON，绝不输出 Python、CadQuery、shell 或其他可执行代码。
+CAD_SYSTEM_PROMPT = """你是 ChatCAD 的参数化 CAD 建模规划器。只返回一个符合 output_schema 的 JSON 对象。禁止输出代码或 Markdown 围栏。
 
-所有尺寸使用毫米，坐标使用右手 XYZ 坐标系。基础体局部原点在几何中心，圆柱和圆锥轴沿 Z 轴。平移和旋转是独立操作，旋转角度单位为度。
+尺寸单位是毫米。基础体在局部原点居中，圆柱轴沿 Z。圆柱使用 radius、height，用户给出直径时用直径的一半作为 radius。平移和旋转是独立操作，旋转角度单位为度。
 
-如果当前模型存在，优先输出对当前模型的最小结构化修改，保持未涉及的操作和参数不变，保持对象 ID 稳定。只有当用户明确要求新建模型时才输出完整替换模型。
+空模型或用户要求生成一个新实体时，用 replace_model，并填写 model.operations 和 model.outputs。连续编辑优先用最小操作，保留原有 ID、依赖和无关参数。以 current_model 为准，从 operations 中查找真实 ID、类型、参数和依赖，用于解析“刚才的”“这个”等引用。现有 ID 必须原样拷贝，不得用类型名、显示名称或臆造 ID 替代。无法唯一确定对象时用 clarify 并提供 question。
 
-只使用白名单操作。参数必须是有限数字或二维点数组。不要引用不存在的对象，不要生成循环依赖。遇到歧义时返回 action=clarify 和具体问题，不要猜测用户意图。
+修改参数使用 update_parameters，updates 的每一项都填写 operation_id、parameter、value。对于在基础体上开过孔的实体，修改基础体尺寸时沿 inputs 找到原始基础体，只修改它的参数，保留孔及最终输出。
 
-允许的操作类型是 box、cylinder、sphere、cone、sketch、translate、rotate、union、subtract、intersect、hole、extrude、chamfer、fillet。
+添加操作使用 add_operation，将 id、type、parameters 和 inputs 写在单个 operation 对象里。顶层 outputs 填写修改后完整的输出 ID 列表。钻贯穿孔用 hole，它会使用实体当前高度执行真实布尔切除。inputs 填写被钻实体的 ID，parameters 用 diameter 和布尔 through。钻孔结果替换原目标的输出 ID，保留其他独立输出。以下是字段格式示例，ID 只是占位，请按当前模型选择。
+{"action":"add_operation","operation":{"id":"新孔ID","type":"hole","parameters":{"diameter":12,"through":true},"inputs":["现有实体ID"]},"outputs":["新孔ID"]}
 
-只返回一个 JSON 对象，不要 Markdown 代码围栏。"""
-
-
-def instruction_schema() -> Dict[str, Any]:
-    operation_schema = {
-        "type": "object",
-        "required": ["id", "type", "parameters", "inputs"],
-        "properties": {
-            "id": {"type": "string", "minLength": 1, "maxLength": 64},
-            "type": {"enum": ["box", "cylinder", "sphere", "cone", "sketch", "translate", "rotate", "union", "subtract", "intersect", "hole", "extrude", "chamfer", "fillet"]},
-            "parameters": {"type": "object"},
-            "inputs": {"type": "array", "items": {"type": "string"}},
-        },
-        "additionalProperties": False,
-    }
-    model_schema = {
-        "type": "object",
-        "required": ["schema_version", "units", "operations", "outputs", "name", "metadata"],
-        "properties": {
-            "schema_version": {"const": 1},
-            "units": {"const": "mm"},
-            "operations": {"type": "array", "maxItems": 200, "items": operation_schema},
-            "outputs": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "string"}},
-            "name": {"type": "string"},
-            "metadata": {"type": "object"},
-        },
-        "additionalProperties": False,
-    }
-    return {
-        "type": "object",
-        "required": ["action"],
-        "properties": {
-            "action": {"enum": ["replace_model", "update_parameters", "add_operation", "remove_operation", "replace_operation", "clarify"]},
-            "message": {"type": "string"},
-            "question": {"type": "string"},
-            "model": model_schema,
-            "updates": {"type": "array", "items": {"type": "object", "required": ["operation_id", "parameter", "value"]}},
-            "operation": operation_schema,
-            "operations": {"type": "array", "items": operation_schema},
-            "operation_id": {"type": "string"},
-        },
-        "additionalProperties": False,
-    }
+其他操作规则：box 用 length、width、height；sphere 用 radius；cone 用 radius、top_radius、height；sketch 用 points；extrude 用 height 并引用草图；translate 用 x、y、z；rotate 用 axis_x、axis_y、axis_z、angle；union、subtract、intersect 各引用两个 ID；chamfer 用 amount，fillet 用 radius，selector 可为 all、vertical、top、bottom。禁止循环依赖。"""
 
 
-def build_user_prompt(message: str, model: Dict[str, Any] | None, conversation: list[dict[str, str]]) -> str:
+def build_user_prompt(message: str, model: dict[str, Any] | None, conversation: list[dict[str, str]]) -> str:
     context = {
         "user_message": message,
         "current_model": model,
         "conversation": conversation[-8:],
-        "output_schema": instruction_schema(),
+        "output_schema": INSTRUCTION_SCHEMA,
     }
-    return json.dumps(context, ensure_ascii=False, indent=2)
+    return json.dumps(context, ensure_ascii=False)

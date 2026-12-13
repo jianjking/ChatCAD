@@ -48,6 +48,17 @@ def current_mode() -> str:
         return "configuration-error"
 
 
+def view_for(document: ModelDocument) -> dict:
+    mode = current_mode()
+    if document.operations or document.outputs:
+        return result_for(document, 0.5, mode=mode)
+    return {
+        "model": document.model_dump(), "mode": mode, "trace": [],
+        "vertices": [], "indices": [], "vertex_count": 0, "triangle_count": 0,
+        "bounds": {"x": 0, "y": 0, "z": 0}, "volume": 0, "valid": False,
+    }
+
+
 @app.get("/api/health")
 def health() -> dict:
     settings = public_status()
@@ -90,7 +101,7 @@ def settings_delete(request: Request) -> dict:
 def get_current() -> dict:
     try:
         with store.lock:
-            return result_for(store.current, 0.5, mode=current_mode())
+            return view_for(store.current)
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -122,27 +133,36 @@ def chat(request: ChatRequest) -> dict:
     try:
         with store.lock:
             mode = llm.effective_mode
-            store.record_message("user", request.message)
             if mode == "llm":
                 payload = llm.structured_instruction(request.message, store.current.model_dump(), store.conversation)
-                candidate, assistant_message = apply_instruction(store.current, payload)
+                try:
+                    candidate, assistant_message = apply_instruction(store.current, payload)
+                except ClarificationRequired as exc:
+                    store.record_message("user", request.message)
+                    store.record_message("assistant", str(exc))
+                    raise
             else:
                 candidate = parse_demo_message(request.message, store.current)
-                assistant_message = "本地演示模式已解析指令并重建参数化模型。配置 LLM_MODE=llm 后可切换真实模型规划。"
+                assistant_message = "本地演示模式已重建参数化模型。可在右上角的模型设置中启用在线建模。"
             result = result_for(candidate, request.tolerance, request.angular_tolerance, mode=mode)
             store.commit(candidate)
+            store.record_message("user", request.message)
             store.record_message("assistant", assistant_message)
     except LLMConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMRequestError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    except (LLMOutputError, ModelCommandError, ClarificationRequired, GeometryError) as exc:
+    except (LLMOutputError, ModelCommandError, GeometryError) as exc:
         status = 409 if isinstance(exc, ClarificationRequired) else 422
         raise HTTPException(status_code=status, detail=str(exc)) from exc
+    except ValueError:
+        raise HTTPException(status_code=422, detail="建模参数不符合几何操作要求") from None
     result["assistant_message"] = assistant_message
     result["prompt_mode"] = mode
     if mode == "llm" and llm.last_usage:
         result["llm_usage"] = llm.last_usage
+    if mode == "llm":
+        result["llm_request"] = llm.request_meta
     return result
 
 
@@ -150,7 +170,7 @@ def chat(request: ChatRequest) -> dict:
 def undo() -> dict:
     try:
         with store.lock:
-            return result_for(store.undo(), 0.5, mode=current_mode())
+            return view_for(store.undo())
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -159,7 +179,7 @@ def undo() -> dict:
 def redo() -> dict:
     try:
         with store.lock:
-            return result_for(store.redo(), 0.5, mode=current_mode())
+            return view_for(store.redo())
     except GeometryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

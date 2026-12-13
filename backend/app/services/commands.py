@@ -22,7 +22,7 @@ def apply_instruction(current: ModelDocument, payload: dict[str, Any]) -> tuple[
         model_payload = payload.get("model")
         if not isinstance(model_payload, dict):
             raise ModelCommandError("replace_model 必须包含 model 对象")
-        return ModelDocument.model_validate(model_payload), str(payload.get("message") or "已根据结构化指令重建模型。")
+        return validated_model(model_payload), str(payload.get("message") or "已根据结构化指令重建模型。")
 
     candidate = deepcopy(current.model_dump())
     operations = candidate["operations"]
@@ -76,4 +76,19 @@ def apply_instruction(current: ModelDocument, payload: dict[str, Any]) -> tuple[
     else:
         raise ModelCommandError(f"不支持的 action: {action}")
 
-    return ModelDocument.model_validate(candidate), str(payload.get("message") or "已应用参数化修改，未修改的结构保持不变。")
+    return validated_model(candidate), str(payload.get("message") or "已应用参数化修改，未修改的结构保持不变。")
+
+
+def validated_model(payload: dict[str, Any]) -> ModelDocument:
+    model = ModelDocument.model_validate(payload)
+    ids = {operation.id for operation in model.operations}
+    if len(ids) != len(model.operations):
+        raise ModelCommandError("存在重复的操作 ID")
+    for operation in model.operations:
+        for input_id in operation.inputs:
+            if input_id not in ids:
+                raise ModelCommandError(f"引用不存在的对象 ID: {input_id}")
+    for output_id in model.outputs:
+        if output_id not in ids:
+            raise ModelCommandError(f"引用不存在的输出 ID: {output_id}")
+    return model
